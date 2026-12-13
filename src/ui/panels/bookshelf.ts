@@ -1,4 +1,5 @@
 import type { Book, GameState } from '../../core/types.js';
+import { readableOn } from '../contrast.js';
 import { el } from '../dom.js';
 import { formatDay, plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
@@ -18,7 +19,7 @@ function spine(book: Book, ctx: PanelContext): HTMLElement {
     {
       type: 'button',
       class: 'spine',
-      style: `--cover: ${book.color}; --spine-h: ${spineHeight(book)}px`,
+      style: `--cover: ${book.color}; --cover-ink: ${readableOn(book.color)}; --spine-h: ${spineHeight(book)}px`,
       'aria-pressed': String(selected),
       'aria-label': `${book.title} by ${book.author}, finished ${formatDay(book.finishedAt)}`,
       'data-key': `spine-${book.id}`,

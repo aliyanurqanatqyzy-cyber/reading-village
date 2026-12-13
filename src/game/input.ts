@@ -32,6 +32,8 @@ export interface Input {
   /** Direction the player wants to move, each axis -1, 0 or 1. The object is reused. */
   getMove(): Readonly<Point>;
   isRunning(): boolean;
+  /** Direction from the on-screen joystick, each axis -1 to 1. Keys win when both are used. */
+  setVirtualMove(x: number, y: number): void;
   /** Called when the player presses an action key (E to interact, J for quests). */
   onAction(action: InputAction, handler: () => void): void;
   setEnabled(value: boolean): void;
@@ -45,6 +47,7 @@ export function createInput(target: Window = window): Input {
   const move: Point = { x: 0, y: 0 }; // reused every frame to avoid garbage
   let enabled = true;
   const handlers = new Map<InputAction, () => void>();
+  const virtual: Point = { x: 0, y: 0 };
 
   function onKeyDown(event: KeyboardEvent) {
     if (!enabled || isTypingTarget(event.target)) return;
@@ -88,15 +91,27 @@ export function createInput(target: Window = window): Input {
     getMove() {
       move.x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       move.y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
+      if (enabled && move.x === 0 && move.y === 0) {
+        move.x = virtual.x;
+        move.y = virtual.y;
+      }
       return move;
     },
     isRunning: () => run.size > 0,
+    setVirtualMove(x, y) {
+      virtual.x = x;
+      virtual.y = y;
+    },
     onAction(action, handler) {
       handlers.set(action, handler);
     },
     setEnabled(value) {
       enabled = value;
-      if (!value) clear();
+      if (!value) {
+        clear();
+        virtual.x = 0;
+        virtual.y = 0;
+      }
     },
     destroy() {
       target.removeEventListener('keydown', onKeyDown);

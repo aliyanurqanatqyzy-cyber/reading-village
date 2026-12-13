@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { focusMainArea } from './modal.js';
 
 export interface DialogueLine {
   speaker: string;
@@ -87,6 +88,8 @@ export function createDialogue(
     box.hidden = true;
     open = false;
     window.removeEventListener('keydown', onKey, true);
+    // The Continue button is hidden now; keep the keyboard on the page, not lost
+    if (box.contains(document.activeElement)) focusMainArea();
     onOpenChange(false);
     finish?.(result);
     finish = null;

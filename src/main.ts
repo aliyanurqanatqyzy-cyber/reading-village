@@ -15,7 +15,6 @@ import { createApi } from './api/index.js';
 import { createDemoLibrary } from './content/demo-books.js';
 import { NPCS, type NpcId } from './content/npcs.js';
 import { rewardBookForLevel } from './content/reward-books.js';
-import { createGameStore } from './core/game-store.js';
 import { createBook } from './core/rules/books.js';
 import { newAchievements } from './core/rules/achievements.js';
 import { npcAlert } from './core/rules/quests.js';
@@ -25,14 +24,14 @@ import { levelFromXp } from './core/rules/xp.js';
 import { createGame } from './game/engine.js';
 import { ZONES } from './game/map.js';
 import { getSeason } from './game/season.js';
-import { SaveError } from './save/save-file.js';
-import { createSaveManager } from './save/save-manager.js';
-import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
+import { bootApp, requireElement } from './app/boot.js';
 import { createCharacterCreator } from './ui/character-creator.js';
 import { createAudio } from './ui/audio.js';
 import { createDialogue } from './ui/dialogue.js';
 import { createEmoteWheel } from './ui/emote-wheel.js';
 import { createToggles } from './ui/toggles.js';
+import { createTouchControls } from './ui/touch.js';
+import { el } from './ui/dom.js';
 import { createWorldMap } from './ui/world-map.js';
 import { BOOKMARKS } from './content/bookmarks.js';
 import { createFriends } from './ui/friends.js';
@@ -43,49 +42,14 @@ import { PANELS } from './ui/panels/index.js';
 import { createPanelHost } from './ui/panels/panel-host.js';
 import { createQuestLog } from './ui/quest-log.js';
 import { createSettings } from './ui/settings.js';
-import { createToaster } from './ui/toast.js';
 import { createVillagers } from './ui/villagers.js';
-
-function requireElement<T extends HTMLElement>(id: string, type: new () => T): T {
-  const element = document.getElementById(id);
-  if (!(element instanceof type)) throw new Error(`Missing #${id} in index.html`);
-  return element;
-}
-
-/** IndexedDB can be missing, for example in some private browsing modes. */
-function pickStorage(): { storage: SaveStorage; persistent: boolean } {
-  if (typeof indexedDB === 'undefined')
-    return { storage: createMemoryStorage(), persistent: false };
-  return { storage: createIndexedDbStorage(), persistent: true };
-}
 
 async function start() {
   const params = new URLSearchParams(window.location.search);
   // ?debug shows the frame rate; ?debug=collisions also paints solid tiles red
   const debug = params.has('debug');
   const showCollisions = params.get('debug') === 'collisions';
-  const toaster = createToaster();
-  const store = createGameStore();
-  const { storage, persistent } = pickStorage();
-
-  // ---- Load the save ----------------------------------------------------------
-  const saves = createSaveManager({
-    store,
-    storage,
-    onError: () =>
-      toaster.show(
-        'Your progress could not be saved. Export a save in Settings to keep it.',
-        'error',
-      ),
-  });
-  try {
-    await saves.load();
-  } catch (error) {
-    const reason = error instanceof SaveError ? error.message : 'Your save could not be read.';
-    toaster.show(`${reason} Autosave is paused so your old save stays safe.`, 'error');
-  }
-  if (!persistent)
-    toaster.show('This browser cannot store saves. Use Export save to keep your progress.');
+  const { store, saves, toaster, dispose } = await bootApp();
 
   // Development only: ?level=5 previews a level without touching the save
   const levelOverride = import.meta.env.DEV ? Number(params.get('level')) || null : null;
@@ -138,7 +102,9 @@ async function start() {
       );
     },
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
-    onHint: (text) => hint.show(text),
+    // On touch screens, "Press E" becomes "Tap Use"
+    onHint: (text) =>
+      hint.show(touch?.active ? (text?.replace('Press E', 'Tap Use') ?? null) : text),
     onEnterBuilding: (building) =>
       store.dispatch({ type: 'world/placeVisited', placeId: building }),
     onOpenPanel: (panel) => {
@@ -216,6 +182,13 @@ async function start() {
     onLeaveBuilding: () => game.leaveBuilding(),
   });
 
+  const touch = createTouchControls(stage, {
+    move: (x, y) => game.setVirtualMove(x, y),
+    use: () => game.interact(),
+    quests: () => questLog.open(),
+    map: () => openMap(),
+  });
+
   const emoteWheel = createEmoteWheel(stage, (kind) => game.emote(kind), block('emotes'));
   const worldMap = createWorldMap(
     season,
@@ -240,6 +213,13 @@ async function start() {
   });
 
   const toggles = createToggles(store, requireElement('toolbar', HTMLDivElement));
+  requireElement('toolbar', HTMLDivElement).append(
+    el(
+      'a',
+      { class: 'icon-btn', href: `${import.meta.env.BASE_URL}simple.html` },
+      'Skip the village',
+    ),
+  );
   // Browsers only allow sound after a click or key press, so a saved "sound on" waits for one
   if (store.getState().settings.sound) {
     const unlock = () => audio.setEnabled(store.getState().settings.sound);
@@ -261,6 +241,7 @@ async function start() {
           createdAt: new Date().toISOString(),
         });
         addDemo(); // a few classics so the village is not empty
+        void saves.flush(); // save the new character right away, not after the usual short wait
         toaster.show(`Welcome to the village, ${name}!`, 'success');
         void villagers.welcome();
       } else {
@@ -362,18 +343,10 @@ async function start() {
   // ---- First visit: the traveler must be created before playing -----------------------
   if (!store.getState().profile.createdAt) openCreator('create');
 
-  // ---- Save right away when the tab is hidden or closed ----------------------------------
-  const flush = () => void saves.flush();
-  window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) flush();
-  });
-
   // During development Vite reloads modules; stop the old game so two never run at once
   import.meta.hot?.dispose(() => {
     game.destroy();
-    saves.destroy();
-    window.removeEventListener('pagehide', flush);
+    dispose();
   });
 }
 

@@ -52,7 +52,7 @@
   box-shadow:
     inset 5px 0 0 rgba(0, 0, 0, 0.18),
     0 2px 0 rgba(29, 43, 79, 0.25);
-  color: #fff;
+  color: var(--cover-ink, #fff);
   font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.1;
@@ -87,7 +87,7 @@
 .cover__title {
   display: -webkit-box;
   overflow: hidden;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
@@ -371,7 +371,7 @@ select.field__input {
   box-shadow:
     inset -4px 0 0 rgba(0, 0, 0, 0.2),
     inset 0 6px 0 rgba(255, 255, 255, 0.18);
-  color: #fff;
+  color: var(--cover-ink, #fff);
   cursor: pointer;
   transition: transform 120ms ease-out;
 }

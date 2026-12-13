@@ -8,15 +8,29 @@ export const BOOK_STATUSES: ReadonlyArray<{ id: BookStatus; name: string }> = [
 
 /** Cover colours to choose from when adding a book. */
 export const COVER_COLORS: readonly string[] = [
-  '#E84A8A',
-  '#3D7BF0',
+  '#CC3374',
+  '#2F6BE0',
   '#FF8A3D',
   '#18B892',
   '#6C5CE7',
-  '#F2453D',
+  '#C8342D',
   '#FFC933',
   '#2A3550',
 ];
+
+/** Older, less readable cover colours and their replacements, for saves made before the change. */
+const LEGACY_COVERS: Readonly<Record<string, string>> = {
+  '#E84A8A': '#CC3374',
+  '#3D7BF0': '#2F6BE0',
+  '#F2453D': '#C8342D',
+};
+
+/** A valid cover colour: known ones stay, old ones are updated, anything else gets the first colour. */
+export function coverColor(value: unknown): string {
+  if (typeof value === 'string' && COVER_COLORS.includes(value)) return value;
+  if (typeof value === 'string' && LEGACY_COVERS[value]) return LEGACY_COVERS[value] as string;
+  return COVER_COLORS[0] ?? '#CC3374';
+}
 
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_AUTHOR_LENGTH = 80;
@@ -65,7 +79,7 @@ export function createBook(input: BookInput, id: string, now: Date, isDemo = fal
     status: input.status ?? 'want',
     totalPages: clampPages(input.totalPages) || 1,
     currentPage: 0,
-    color: COVER_COLORS.includes(input.color) ? input.color : (COVER_COLORS[0] ?? '#3D7BF0'),
+    color: coverColor(input.color),
     addedAt: now.toISOString(),
     finishedAt: null,
     rating: null,
@@ -114,10 +128,7 @@ export function sanitizeBook(raw: unknown): Book | null {
     status,
     totalPages,
     currentPage: Math.min(clampPages(Number(v.currentPage)), totalPages),
-    color:
-      isString(v.color) && COVER_COLORS.includes(v.color)
-        ? v.color
-        : (COVER_COLORS[0] ?? '#3D7BF0'),
+    color: coverColor(v.color),
     addedAt: isString(v.addedAt) ? v.addedAt : new Date(0).toISOString(),
     finishedAt: isString(v.finishedAt) ? v.finishedAt : null,
     rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,

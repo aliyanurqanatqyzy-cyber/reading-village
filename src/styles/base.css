@@ -33,6 +33,10 @@ body {
   touch-action: none;
 }
 
+main:focus {
+  outline: none;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
@@ -68,4 +72,22 @@ body {
   padding: 1rem;
   background: var(--paper);
   border-radius: var(--radius-md);
+}
+
+/* A link that appears when it gets keyboard focus, first thing on the page */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 20;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
 }

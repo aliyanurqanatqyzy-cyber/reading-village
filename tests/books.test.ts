@@ -70,7 +70,12 @@ describe('book rules', () => {
       rating: 9,
       color: 'red',
     });
-    expect(book).toMatchObject({ currentPage: 50, rating: null, status: 'want', color: '#E84A8A' });
+    expect(book).toMatchObject({ currentPage: 50, rating: null, status: 'want', color: '#CC3374' });
+  });
+
+  it('updates old cover colours to their more readable versions', () => {
+    expect(sanitizeBook({ id: 'x', title: 'Heidi', color: '#3D7BF0' })?.color).toBe('#2F6BE0');
+    expect(sanitizeBook({ id: 'y', title: 'Emma', color: '#F2453D' })?.color).toBe('#C8342D');
   });
 });
 

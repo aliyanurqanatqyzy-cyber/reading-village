@@ -18,7 +18,7 @@ const DEMO = [
     title: 'A Little Princess',
     author: 'Frances Hodgson Burnett',
     pages: 240,
-    color: '#E84A8A',
+    color: '#CC3374',
   },
   {
     id: 'demo-treasure',
@@ -46,7 +46,7 @@ const DEMO = [
     title: 'Around the World in Eighty Days',
     author: 'Jules Verne',
     pages: 250,
-    color: '#3D7BF0',
+    color: '#2F6BE0',
   },
 ] as const;
 

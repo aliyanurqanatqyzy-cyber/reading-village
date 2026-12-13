@@ -7,6 +7,12 @@ export default defineConfig(({ command, isPreview }) => ({
   // The mock server is loaded lazily; listing it here stops Vite from reloading
   // the page in development the first time the Friends window opens.
   optimizeDeps: { include: ['msw/browser'] },
+  // Two pages: the game and the simple version without the village
+  build: {
+    rollupOptions: {
+      input: { main: 'index.html', simple: 'simple.html' },
+    },
+  },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],

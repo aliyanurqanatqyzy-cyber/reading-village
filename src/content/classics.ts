@@ -41,7 +41,7 @@ export const BOOKSHOP_CLASSICS: readonly Classic[] = [
     author: 'Jack London',
     year: 1903,
     pages: 140,
-    color: '#3D7BF0',
+    color: '#2F6BE0',
     url: gutenberg(215),
   },
   {
@@ -50,7 +50,7 @@ export const BOOKSHOP_CLASSICS: readonly Classic[] = [
     author: 'Charles Dickens',
     year: 1843,
     pages: 110,
-    color: '#F2453D',
+    color: '#C8342D',
     url: gutenberg(46),
   },
   {
@@ -77,7 +77,7 @@ export const BOOKSHOP_CLASSICS: readonly Classic[] = [
     author: 'Mark Twain',
     year: 1876,
     pages: 270,
-    color: '#E84A8A',
+    color: '#CC3374',
     url: gutenberg(74),
   },
   {
@@ -95,7 +95,7 @@ export const BOOKSHOP_CLASSICS: readonly Classic[] = [
     author: 'Jane Austen',
     year: 1815,
     pages: 470,
-    color: '#E84A8A',
+    color: '#CC3374',
     url: gutenberg(158),
   },
   {
@@ -113,7 +113,7 @@ export const BOOKSHOP_CLASSICS: readonly Classic[] = [
     author: 'Herman Melville',
     year: 1851,
     pages: 620,
-    color: '#3D7BF0',
+    color: '#2F6BE0',
     url: gutenberg(2701),
   },
   {

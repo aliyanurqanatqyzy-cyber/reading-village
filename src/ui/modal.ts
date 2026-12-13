@@ -84,7 +84,10 @@ export function createModal({
 
   function onDialogClose() {
     onClose?.();
-    opener?.focus();
+    // Give focus back to what opened the modal; if that is gone, to the main area,
+    // so the next Tab press starts from a sensible place
+    if (opener?.isConnected && opener !== document.body) opener.focus();
+    else focusMainArea();
     opener = null;
   }
 
@@ -125,4 +128,12 @@ export function createModal({
       dialog.remove();
     },
   };
+}
+
+/** Moves focus to the page's main area (the game stage or the simple page's main). */
+export function focusMainArea(): void {
+  const main = document.querySelector<HTMLElement>('main');
+  if (!main) return;
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+  main.focus({ preventScroll: true });
 }

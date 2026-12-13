@@ -23,7 +23,7 @@ export const REWARD_BOOKS: readonly RewardBook[] = [
     author: 'Lewis Carroll',
     year: 1865,
     pages: 200,
-    color: '#3D7BF0',
+    color: '#2F6BE0',
     url: gutenberg(11),
   },
   {
@@ -33,7 +33,7 @@ export const REWARD_BOOKS: readonly RewardBook[] = [
     author: 'Louisa May Alcott',
     year: 1868,
     pages: 450,
-    color: '#E84A8A',
+    color: '#CC3374',
     url: gutenberg(514),
   },
   {
@@ -103,7 +103,7 @@ export const REWARD_BOOKS: readonly RewardBook[] = [
     author: 'Charlotte Brontë',
     year: 1847,
     pages: 500,
-    color: '#F2453D',
+    color: '#C8342D',
     url: gutenberg(1260),
   },
   {

@@ -126,6 +126,10 @@ export interface Game {
   setFoundBookmarks(ids: readonly string[]): void;
   /** Shows a little bubble above the player. */
   emote(kind: EmoteKind): void;
+  /** The same as pressing E: use whatever is nearby (for the touch "Use" button). */
+  interact(): void;
+  /** Movement from the on-screen joystick. */
+  setVirtualMove(x: number, y: number): void;
   /** Fast travel to the doorstep of a building. Returns false if its zone is locked. */
   travelTo(building: BuildingId): boolean;
   /** Where the player is in the village (the doorstep when inside a building). */
@@ -603,6 +607,10 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     emote(kind) {
       emote = { kind, until: clock + 2.5 };
     },
+    interact() {
+      if (!fading) nearest?.use?.();
+    },
+    setVirtualMove: (x, y) => input.setVirtualMove(x, y),
     travelTo(id) {
       const building = map.buildings.find((b) => b.id === id);
       if (!building || zoneById(building.zone).level > level) return false;

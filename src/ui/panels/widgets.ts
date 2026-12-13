@@ -1,12 +1,17 @@
 import { progressOf } from '../../core/rules/books.js';
 import type { Book } from '../../core/types.js';
+import { readableOn } from '../contrast.js';
 import { el } from '../dom.js';
 
 /** A small painted book cover: the cover colour with the title on it. */
 export function bookCover(book: Book, size: 'sm' | 'md' = 'md'): HTMLElement {
   return el(
     'span',
-    { class: `cover cover--${size}`, style: `--cover: ${book.color}`, 'aria-hidden': 'true' },
+    {
+      class: `cover cover--${size}`,
+      style: `--cover: ${book.color}; --cover-ink: ${readableOn(book.color)}`,
+      'aria-hidden': 'true',
+    },
     el('span', { class: 'cover__title' }, book.title),
   );
 }

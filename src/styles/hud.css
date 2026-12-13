@@ -801,3 +801,127 @@
     display: none;
   }
 }
+
+/* ---- Touch controls ---- */
+
+.touch {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.touch > * {
+  pointer-events: auto;
+}
+
+.joystick {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border: 3px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  background: rgba(29, 43, 79, 0.35);
+  touch-action: none;
+}
+
+.joystick__knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--lamplight);
+}
+
+.touch-buttons {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-2);
+  margin-bottom: 150px; /* sits above the minimap */
+}
+
+.touch-btn {
+  min-width: 64px;
+  min-height: 48px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font: 700 var(--text-md) var(--font-ui);
+}
+
+.touch-btn--use {
+  grid-column: 1 / -1;
+  min-height: 64px;
+  background: var(--lamplight);
+}
+
+/* On touch screens the keyboard help and the corner HUD extras step aside */
+body.is-touch .controls-card,
+body.is-touch .tracker {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .hud {
+    top: var(--space-2);
+    left: var(--space-2);
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .hud__level-badge {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hud__xp-track {
+    width: 80px;
+  }
+
+  /* The toolbar becomes a scrolling row under the HUD, away from the touch buttons */
+  .toolbar {
+    top: 104px;
+    right: var(--space-2);
+    left: var(--space-2);
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-width: none;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .toolbar > * {
+    flex: none;
+  }
+
+  .icon-btn {
+    min-height: 40px;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .modal {
+    width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .modal__body {
+    padding: var(--space-4);
+  }
+
+  .hint {
+    bottom: 200px;
+    white-space: normal;
+    max-width: calc(100vw - 2rem);
+    text-align: center;
+  }
+}

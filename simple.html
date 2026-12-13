@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Reading Village without the game: your current books, reading list, finished books, stats, letters and quests on one simple page."
+    />
+    <meta name="theme-color" content="#23334F" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Reading Village · simple version</title>
+  </head>
+  <body class="simple-page">
+    <a class="skip-link" href="#main">Skip to the content</a>
+    <header class="simple-header">
+      <div class="simple-header__inner">
+        <p class="simple-header__brand">Reading Village</p>
+        <div class="toolbar toolbar--static" id="toolbar"></div>
+      </div>
+    </header>
+    <main id="main" class="simple" tabindex="-1">
+      <h1 class="simple__title">Your reading, without the village</h1>
+      <p class="simple__lead">
+        Everything from the game on one page. It uses the same save, so your progress is shared.
+        <a href="./">Play the village instead</a>.
+      </p>
+      <nav class="simple__toc" aria-label="Sections">
+        <ul id="toc"></ul>
+      </nav>
+      <div id="sections"></div>
+    </main>
+    <script type="module" src="/src/simple.ts"></script>
+  </body>
+</html>

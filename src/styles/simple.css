@@ -1,0 +1,108 @@
+/* The simple page: a calm, readable column with the same panels as the game. */
+
+body.simple-page {
+  overflow: auto;
+  background: var(--paper);
+  color: var(--color-text);
+}
+
+.simple-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 3px solid var(--ink);
+  background: var(--color-surface);
+}
+
+.simple-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+}
+
+.simple-header__brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.toolbar--static {
+  position: static;
+}
+
+.simple {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) 4rem;
+}
+
+.simple:focus {
+  outline: none;
+}
+
+.simple__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.simple__lead {
+  max-width: 60ch;
+  color: var(--color-text-muted);
+}
+
+.simple__toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.simple__toc a {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.simple__toc a:hover {
+  background: var(--color-surface-raised);
+}
+
+.simple-section {
+  margin-top: var(--space-6);
+  scroll-margin-top: 5rem;
+}
+
+.simple-section__title {
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--color-border);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.simple-section__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.stats-row--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+}

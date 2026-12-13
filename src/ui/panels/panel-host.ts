@@ -4,6 +4,7 @@ import type { GameState } from '../../core/types.js';
 import type { BuildingId } from '../../game/map.js';
 import { el } from '../dom.js';
 import { createModal } from '../modal.js';
+import { rerender } from './rerender.js';
 import type { Toaster } from '../toast.js';
 
 /** Everything a panel needs to read and change the game. */
@@ -93,25 +94,9 @@ export function createPanelHost({
   function render() {
     if (!current) return;
     const state = store.getState();
-
-    // Remember focus by data-key, so a re-render does not lose the user's place
-    const active = document.activeElement;
-    const key =
-      active instanceof HTMLElement && content.contains(active) ? active.dataset.key : undefined;
-    const selection: [number | null, number | null] | null =
-      active instanceof HTMLInputElement && ['text', 'search'].includes(active.type)
-        ? [active.selectionStart, active.selectionEnd]
-        : null;
-    stamp.hidden = !current.building || !state.world.visited.includes(current.building);
-    content.replaceChildren();
-    current.render(content, state, ctx);
-
-    if (key) {
-      const next = content.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
-      next?.focus();
-      if (selection && next instanceof HTMLInputElement)
-        next.setSelectionRange(selection[0], selection[1]);
-    }
+    const panel = current;
+    stamp.hidden = !panel.building || !state.world.visited.includes(panel.building);
+    rerender(content, () => panel.render(content, state, ctx));
   }
 
   return {

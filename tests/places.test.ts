@@ -7,15 +7,17 @@ import { createBook, dayKey } from '../src/core/rules/books.js';
 import { questStatus } from '../src/core/rules/quests.js';
 import { SPECIALS, isSpecialUsed, specialPeriod } from '../src/core/rules/specials.js';
 import { longestStreak } from '../src/core/rules/streak.js';
+import { totalXpForLevel } from '../src/core/rules/xp.js';
 import { freeTextUrl } from '../src/content/classics.js';
 import type { Action } from '../src/core/actions.js';
 import type { GameState, ReadingEntry } from '../src/core/types.js';
 
 const NOW = new Date(2026, 11, 16, 20, 0);
 const run = (state: GameState, ...actions: Action[]) => actions.reduce(reducer, state);
+// XP must match the level, because the reducer always works the level out from XP
 const atLevel = (level: number): GameState => ({
   ...createInitialState(),
-  progress: { level, xp: 0, coins: 0 },
+  progress: { level, xp: totalXpForLevel(level), coins: 0 },
 });
 const entry = (date: string): ReadingEntry => ({
   id: date,
@@ -88,8 +90,9 @@ describe('fountain and chest', () => {
   });
 
   it('lets the player wish once a day', () => {
-    const state = run(atLevel(4), claim('fountain', NOW), claim('fountain', NOW));
-    expect(state.progress.xp).toBe(10);
+    const start = atLevel(4);
+    const state = run(start, claim('fountain', NOW), claim('fountain', NOW));
+    expect(state.progress.xp).toBe(start.progress.xp + 10);
     expect(isSpecialUsed('fountain', state, NOW)).toBe(true);
     const tomorrow = new Date(NOW);
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -108,5 +111,17 @@ describe('free texts', () => {
     expect(freeTextUrl('reward-alice')).toBe('https://www.gutenberg.org/ebooks/11');
     expect(freeTextUrl('classic-jungle-book')).toBe('https://www.gutenberg.org/ebooks/236');
     expect(freeTextUrl('my-own-book')).toBeNull();
+  });
+});
+
+describe('quests from villagers in locked zones', () => {
+  it('stay locked until their zone opens, so the simple page cannot start them early', async () => {
+    const { QUESTS } = await import('../src/content/quests.js');
+    const barnaby = QUESTS.find((q) => q.id === 'barnaby-minutes')!;
+    expect(questStatus(barnaby, atLevel(1), NOW)).toBe('locked');
+    expect(questStatus(barnaby, atLevel(2), NOW)).toBe('available');
+    for (const quest of QUESTS.filter((q) => q.giver === 'tilly' || q.giver === 'rowan')) {
+      expect(questStatus(quest, atLevel(4), NOW), quest.id).toBe('locked');
+    }
   });
 });
