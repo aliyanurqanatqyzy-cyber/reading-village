@@ -3,7 +3,52 @@
  * these are only used to draw the canvas world.
  */
 
+import type { Season } from './types.js';
+
+export interface WorldPalette {
+  snowy: boolean;
+  ink: string;
+  shadow: string;
+  pathGap: string;
+  stone: readonly string[];
+  stoneLight: string;
+  stoneDark: string;
+  plaza: readonly string[];
+  trunk: string;
+  trunkDark: string;
+  timber: string;
+  door: string;
+  doorDark: string;
+  glass: string;
+  glassLight: string;
+  metal: string;
+  metalLight: string;
+  lamplight: string;
+  foundation: string;
+  foundationDark: string;
+  water: string;
+  waterLight: string;
+  waterDark: string;
+  foam: string;
+  sand: string;
+  sandDetail: string;
+  sandWet: string;
+  grass: string;
+  grassDetail: readonly string[];
+  leaf: string;
+  leafDark: string;
+  leafLight: string;
+  roundLeaf: string;
+  roundLeafDark: string;
+  roundLeafLight: string;
+  snow: string;
+  snowShade: string;
+  flowers: readonly string[];
+}
+
 const shared = {
+  snow: '#F4F8F9',
+  snowShade: '#C9D7DE',
   ink: '#23334F',
   shadow: 'rgba(35, 51, 79, 0.28)',
   pathGap: '#6F6A60',
@@ -27,7 +72,7 @@ const shared = {
   sandWet: '#B9B09A',
 };
 
-export const WORLD_PALETTES = Object.freeze({
+export const WORLD_PALETTES: Readonly<Record<Season, WorldPalette>> = Object.freeze({
   winter: {
     ...shared,
     snowy: true,

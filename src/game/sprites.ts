@@ -5,27 +5,57 @@
 import { TILE, WORLD_W, WORLD_H } from './constants.js';
 import { T } from './map.js';
 import { hashCell } from './random.js';
+import type { BuildingDef, VillageMap } from './map.js';
+import type { WorldPalette } from './palette.js';
+import type { Direction, Point, Rect, Sprite } from './types.js';
+
+export interface HouseArt {
+  sprite: Sprite;
+  /** Window glass rectangles, relative to the sprite (used for night glow later). */
+  windows: Rect[];
+  /** Top of the chimney, relative to the sprite (used for smoke later). */
+  chimney: Point | null;
+}
+
+export type PlayerFrames = Record<Direction, Sprite[]>;
 
 // ---------------------------------------------------------------------------
 // Drawing helpers
 // ---------------------------------------------------------------------------
 
-export function makeCanvas(width, height) {
+export function makeCanvas(
+  width: number,
+  height: number,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D is not supported in this browser.');
   ctx.imageSmoothingEnabled = false;
   return { canvas, ctx };
 }
 
-function rect(ctx, color, x, y, w = 1, h = 1) {
+function rect(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  x: number,
+  y: number,
+  w = 1,
+  h = 1,
+): void {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
 }
 
 /** Pixel-perfect filled circle. */
-function disc(ctx, color, cx, cy, r) {
+function disc(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  cx: number,
+  cy: number,
+  r: number,
+): void {
   for (let y = -r; y <= r; y++) {
     const half = Math.round(Math.sqrt(r * r - y * y));
     rect(ctx, color, cx - half, cy + y, half * 2 + 1, 1);
@@ -33,7 +63,14 @@ function disc(ctx, color, cx, cy, r) {
 }
 
 /** Pixel-perfect filled ellipse. */
-function oval(ctx, color, cx, cy, rx, ry) {
+function oval(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+): void {
   for (let y = -ry; y <= ry; y++) {
     const half = Math.round(rx * Math.sqrt(1 - (y / (ry + 0.5)) ** 2));
     rect(ctx, color, cx - half, cy + y, half * 2 + 1, 1);
@@ -41,9 +78,9 @@ function oval(ctx, color, cx, cy, rx, ry) {
 }
 
 /** Lighten (amount > 0) or darken (amount < 0) a #rrggbb colour. */
-export function shade(hex, amount) {
+export function shade(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
-  const channel = (shift) => {
+  const channel = (shift: number) => {
     const v = (n >> shift) & 255;
     const out = amount >= 0 ? v + (255 - v) * amount : v * (1 + amount);
     return Math.round(out).toString(16).padStart(2, '0');
@@ -55,7 +92,12 @@ export function shade(hex, amount) {
  * A sprite is a canvas plus an anchor point. The anchor is where the sprite "stands"
  * (usually bottom centre), so drawing at an entity's feet position just works.
  */
-function sprite(canvas, anchorX, anchorY) {
+/** Safe array pick that wraps around, so palettes of any length work. */
+function pick(list: readonly string[], index: number, fallback = '#ff00ff'): string {
+  return list.length ? (list[index % list.length] ?? fallback) : fallback;
+}
+
+function sprite(canvas: HTMLCanvasElement, anchorX: number, anchorY: number): Sprite {
   return { canvas, anchorX, anchorY, width: canvas.width, height: canvas.height };
 }
 
@@ -63,7 +105,7 @@ function sprite(canvas, anchorX, anchorY) {
 // Ground layer (drawn once for the whole map)
 // ---------------------------------------------------------------------------
 
-export function buildGround(map, p) {
+export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement {
   const { canvas, ctx } = makeCanvas(WORLD_W, WORLD_H);
 
   for (let r = 0; r < map.rows; r++) {
@@ -109,12 +151,19 @@ export function buildGround(map, p) {
   return canvas;
 }
 
-function drawGrass(ctx, p, x, y, c, r) {
+function drawGrass(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+): void {
   rect(ctx, p.grass, x, y, TILE, TILE);
   for (let k = 0; k < 4; k++) {
     const gx = x + Math.floor(hashCell(c, r, k) * 15);
     const gy = y + Math.floor(hashCell(c, r, k + 10) * 14);
-    rect(ctx, p.grassDetail[k % p.grassDetail.length], gx, gy, 1, p.snowy ? 1 : 2);
+    rect(ctx, pick(p.grassDetail, k), gx, gy, 1, p.snowy ? 1 : 2);
   }
 
   const roll = hashCell(c, r, 99);
@@ -124,10 +173,10 @@ function drawGrass(ctx, p, x, y, c, r) {
     rect(ctx, p.snow, x + 5, y + 8, 4, 1);
     rect(ctx, p.snowShade, x + 4, y + 11, 7, 1);
   } else if (p.flowers.length && roll < 0.06) {
-    const color = p.flowers[Math.floor(hashCell(c, r, 7) * p.flowers.length)];
+    const color = pick(p.flowers, Math.floor(hashCell(c, r, 7) * p.flowers.length));
     const fx = x + 4 + Math.floor(hashCell(c, r, 3) * 7);
     const fy = y + 4 + Math.floor(hashCell(c, r, 4) * 7);
-    rect(ctx, p.grassDetail[2], fx + 1, fy + 2, 1, 2);
+    rect(ctx, pick(p.grassDetail, 2), fx + 1, fy + 2, 1, 2);
     rect(ctx, color, fx, fy + 1, 3, 1);
     rect(ctx, color, fx + 1, fy, 1, 3);
     rect(ctx, p.lamplight, fx + 1, fy + 1);
@@ -135,7 +184,16 @@ function drawGrass(ctx, p, x, y, c, r) {
 }
 
 /** Cobblestones: a staggered 2×2 grid of rounded stones with light and shadow. */
-function drawStones(ctx, p, x, y, c, r, colors, style) {
+function drawStones(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+  colors: readonly string[],
+  style: 0 | 1,
+): void {
   rect(ctx, p.pathGap, x, y, TILE, TILE);
   const size = style === 1 ? 7 : 6;
   // Clip to this tile so stones that stick out do not paint over neighbours
@@ -148,7 +206,10 @@ function drawStones(ctx, p, x, y, c, r, colors, style) {
     for (let sc = -1; sc < 2; sc++) {
       const sx = x + sc * 8 + offset + 1;
       const sy = y + sr * 8 + 1;
-      const color = colors[Math.floor(hashCell(c * 3 + sc, r * 2 + sr, style) * colors.length)];
+      const color = pick(
+        colors,
+        Math.floor(hashCell(c * 3 + sc, r * 2 + sr, style) * colors.length),
+      );
       rect(ctx, color, sx, sy + 1, size, size - 2); // rounded stone: two overlapping rectangles
       rect(ctx, color, sx + 1, sy, size - 2, size);
       rect(ctx, p.stoneLight, sx + 1, sy, 3, 1);
@@ -161,11 +222,17 @@ function drawStones(ctx, p, x, y, c, r, colors, style) {
   }
 }
 
-function drawPathEdges(ctx, map, p, c, r) {
+function drawPathEdges(
+  ctx: CanvasRenderingContext2D,
+  map: VillageMap,
+  p: WorldPalette,
+  c: number,
+  r: number,
+): void {
   const x = c * TILE;
   const y = r * TILE;
   const edge = p.snowy ? p.snow : p.grass;
-  const isGrass = (cc, rr) => map.tileAt(cc, rr) === T.GRASS;
+  const isGrass = (cc: number, rr: number) => map.tileAt(cc, rr) === T.GRASS;
   for (let i = 0; i < TILE; i++) {
     const bump = hashCell(c * TILE + i, r, 5) < 0.45 ? 2 : 1;
     if (isGrass(c, r - 1)) rect(ctx, edge, x + i, y, 1, bump);
@@ -175,7 +242,14 @@ function drawPathEdges(ctx, map, p, c, r) {
   }
 }
 
-function drawSand(ctx, p, x, y, c, r) {
+function drawSand(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+): void {
   rect(ctx, p.sand, x, y, TILE, TILE);
   for (let k = 0; k < 3; k++) {
     rect(
@@ -196,7 +270,14 @@ function drawSand(ctx, p, x, y, c, r) {
   }
 }
 
-function drawWater(ctx, p, x, y, c, r) {
+function drawWater(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+): void {
   rect(ctx, r > 40 ? p.waterDark : p.water, x, y, TILE, TILE);
   if (hashCell(c, r, 1) < 0.5) {
     const wx = x + Math.floor(hashCell(c, r, 2) * 10);
@@ -212,7 +293,7 @@ function drawWater(ctx, p, x, y, c, r) {
   }
 }
 
-function drawFence(ctx, p, x, y) {
+function drawFence(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
   const wood = '#8B6A4E';
   const dark = '#5E4636';
   rect(ctx, wood, x, y + 6, TILE, 2);
@@ -226,7 +307,7 @@ function drawFence(ctx, p, x, y) {
   }
 }
 
-function drawBench(ctx, p, x, y) {
+function drawBench(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
   const wood = '#9A6B45';
   const dark = '#6B4A35';
   rect(ctx, p.shadow, x + 1, y + 13, 14, 2);
@@ -239,7 +320,7 @@ function drawBench(ctx, p, x, y) {
   if (p.snowy) rect(ctx, p.snow, x + 2, y + 8, 6, 1);
 }
 
-function drawCampfire(ctx, p, x, y) {
+function drawCampfire(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
   const cx = x + 8;
   const cy = y + 9;
   oval(ctx, p.shadow, cx, cy + 1, 7, 4);
@@ -247,7 +328,7 @@ function drawCampfire(ctx, p, x, y) {
     const angle = (i / 8) * Math.PI * 2;
     const sx = Math.round(cx + Math.cos(angle) * 6) - 1;
     const sy = Math.round(cy + Math.sin(angle) * 4) - 1;
-    rect(ctx, i % 2 ? p.stone[0] : p.stone[2], sx, sy, 3, 2);
+    rect(ctx, pick(p.stone, i % 2 ? 0 : 2), sx, sy, 3, 2);
     rect(ctx, p.stoneLight, sx, sy, 2, 1);
   }
   rect(ctx, '#6B4A35', cx - 4, cy - 1, 8, 2);
@@ -259,14 +340,14 @@ function drawCampfire(ctx, p, x, y) {
 // Tall props
 // ---------------------------------------------------------------------------
 
-export function buildPine(p) {
+export function buildPine(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(24, 34);
   const cx = 12;
   oval(ctx, p.shadow, cx, 31, 8, 2);
   rect(ctx, p.trunk, cx - 2, 25, 4, 7);
   rect(ctx, p.trunkDark, cx + 1, 25, 1, 7);
 
-  const tiers = [
+  const tiers: ReadonlyArray<readonly [top: number, bottom: number, maxHalf: number]> = [
     [3, 12, 5],
     [8, 19, 8],
     [14, 27, 11],
@@ -287,7 +368,7 @@ export function buildPine(p) {
   return sprite(canvas, cx, 31);
 }
 
-export function buildRoundTree(p) {
+export function buildRoundTree(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(26, 32);
   const cx = 13;
   oval(ctx, p.shadow, cx, 29, 9, 2);
@@ -306,13 +387,13 @@ export function buildRoundTree(p) {
     [2, 14],
     [-3, 15],
     [7, 13],
-  ]) {
+  ] as const) {
     rect(ctx, p.roundLeafDark, cx + dx, 11 + dy - 6, 2, 1);
   }
   return sprite(canvas, cx, 29);
 }
 
-export function buildLamp(p) {
+export function buildLamp(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(9, 27);
   oval(ctx, p.shadow, 4, 25, 4, 1);
   rect(ctx, p.metal, 2, 23, 5, 3);
@@ -328,7 +409,7 @@ export function buildLamp(p) {
   return sprite(canvas, 4, 25);
 }
 
-export function buildSnowman(p) {
+export function buildSnowman(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(16, 22);
   oval(ctx, p.shadow, 8, 20, 7, 1);
   disc(ctx, p.snowShade, 8, 14, 6);
@@ -349,20 +430,20 @@ export function buildSnowman(p) {
   return sprite(canvas, 8, 20);
 }
 
-export function buildLighthouse(p) {
+export function buildLighthouse(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(48, 100);
   const cx = 24;
   const red = '#A8473F';
   const white = '#EEF0E6';
   // rocky base
   oval(ctx, p.stoneDark, cx, 93, 22, 6);
-  oval(ctx, p.stone[0], cx - 1, 91, 20, 5);
+  oval(ctx, pick(p.stone, 0), cx - 1, 91, 20, 5);
   for (const [x, y] of [
     [8, 90],
     [36, 92],
     [16, 95],
     [30, 88],
-  ])
+  ] as const)
     rect(ctx, p.stoneLight, x, y, 4, 1);
   // tapered striped tower
   for (let y = 22; y <= 88; y++) {
@@ -401,7 +482,7 @@ export function buildLighthouse(p) {
  * Draws one building. Returns the sprite plus the positions of windows and chimney
  * (relative to the sprite), which the lighting and smoke will use later.
  */
-export function buildHouse(b, p) {
+export function buildHouse(b: BuildingDef, p: WorldPalette): HouseArt {
   const W = b.w * TILE;
   const footH = b.h * TILE;
   const extraTop = b.style === 'tower' ? 26 : b.style === 'dome' ? 10 : 12;
@@ -471,8 +552,7 @@ export function buildHouse(b, p) {
       if (p.snowy) rect(ctx, p.snow, wx - 1, winY + winH, winW + 2, 1);
       else if (p.flowers.length && b.style !== 'tower') {
         rect(ctx, p.door, wx - 1, winY + winH, winW + 2, 2);
-        for (let f = 0; f < 4; f++)
-          rect(ctx, p.flowers[f % p.flowers.length], wx + 1 + f * 2, winY + winH - 1);
+        for (let f = 0; f < 4; f++) rect(ctx, pick(p.flowers, f), wx + 1 + f * 2, winY + winH - 1);
       }
     }
   }
@@ -490,7 +570,14 @@ export function buildHouse(b, p) {
   };
 }
 
-function drawWindow(ctx, p, x, y, w, h) {
+function drawWindow(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
   rect(ctx, p.timber, x, y, w, h);
   rect(ctx, p.glass, x + 1, y + 1, w - 2, h - 2);
   rect(ctx, p.glassLight, x + 1, y + 1, 3, 2);
@@ -498,7 +585,15 @@ function drawWindow(ctx, p, x, y, w, h) {
   rect(ctx, p.timber, x + 1, y + Math.floor(h / 2), w - 2, 1);
 }
 
-function drawGableRoof(ctx, b, p, x0, w, top, bottom) {
+function drawGableRoof(
+  ctx: CanvasRenderingContext2D,
+  b: BuildingDef,
+  p: WorldPalette,
+  x0: number,
+  w: number,
+  top: number,
+  bottom: number,
+): Point {
   const dark = shade(b.roof, -0.25);
   const light = shade(b.roof, 0.18);
   const height = bottom - top;
@@ -539,7 +634,14 @@ function drawGableRoof(ctx, b, p, x0, w, top, bottom) {
   return { x: chimneyX + 3, y: 0 };
 }
 
-function drawSpire(ctx, b, p, left, w, wallTop) {
+function drawSpire(
+  ctx: CanvasRenderingContext2D,
+  b: BuildingDef,
+  p: WorldPalette,
+  left: number,
+  w: number,
+  wallTop: number,
+): void {
   const dark = shade(b.roof, -0.25);
   const cx = left + w / 2;
   for (let y = 0; y < wallTop; y++) {
@@ -562,7 +664,14 @@ function drawSpire(ctx, b, p, left, w, wallTop) {
   rect(ctx, b.roof, cx - 1, clockY - 1, 3, 3);
 }
 
-function drawDome(ctx, b, p, left, w, wallTop) {
+function drawDome(
+  ctx: CanvasRenderingContext2D,
+  b: BuildingDef,
+  p: WorldPalette,
+  left: number,
+  w: number,
+  wallTop: number,
+): void {
   const cx = left + w / 2;
   const base = wallTop - 3;
   const radius = Math.min(w / 2 - 10, base - 1);
@@ -611,12 +720,11 @@ export const PLAYER_DIRECTIONS = ['down', 'up', 'left', 'right'];
 
 /**
  * Builds 4 walk frames for each direction. Frame 0 and 2 = standing, 1 and 3 = steps.
- * @returns {Record<string, ReturnType<typeof sprite>[]>}
  */
-export function buildPlayerFrames() {
-  const frames = { down: [], up: [], left: [], right: [] };
+export function buildPlayerFrames(): PlayerFrames {
+  const frames: PlayerFrames = { down: [], up: [], left: [], right: [] };
   for (let f = 0; f < 4; f++) {
-    for (const dir of ['down', 'up', 'right']) {
+    for (const dir of ['down', 'up', 'right'] as const) {
       const { canvas, ctx } = makeCanvas(16, 22);
       drawPlayer(ctx, dir, f);
       frames[dir].push(sprite(canvas, 8, 21));
@@ -625,18 +733,24 @@ export function buildPlayerFrames() {
     const { canvas, ctx } = makeCanvas(16, 22);
     ctx.translate(16, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(frames.right[f].canvas, 0, 0);
+    const right = frames.right[f];
+    if (right) ctx.drawImage(right.canvas, 0, 0);
     frames.left.push(sprite(canvas, 8, 21));
   }
   return frames;
 }
 
-function drawPlayer(ctx, dir, frame) {
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  dir: 'down' | 'up' | 'right',
+  frame: number,
+): void {
   const c = PLAYER;
   const stepping = frame % 2 === 1;
   const lift = frame === 1 ? 'left' : frame === 3 ? 'right' : null;
   const bob = stepping ? 1 : 0; // body dips slightly on each step
-  const r = (color, x, y, w, h) => rect(ctx, color, x, y + bob, w, h);
+  const r = (color: string, x: number, y: number, w: number, h: number) =>
+    rect(ctx, color, x, y + bob, w, h);
 
   // Shadow on the ground
   oval(ctx, 'rgba(35, 51, 79, 0.28)', 8, 20, 5, 1);

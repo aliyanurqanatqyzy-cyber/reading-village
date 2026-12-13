@@ -1,0 +1,93 @@
+import { createInitialState } from '../core/initial-state.js';
+import type { GameState } from '../core/types.js';
+import { CURRENT_SCHEMA_VERSION, SaveError } from './save-file.js';
+
+type UnknownRecord = Record<string, unknown>;
+
+/** A migration turns the state of version N into the state of version N + 1. */
+export type Migration = (state: UnknownRecord) => UnknownRecord;
+
+/**
+ * Key = the version a migration starts from.
+ * Example for the future: `1: (state) => ({ ...state, quests: [] })` upgrades v1 saves to v2.
+ */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({});
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Reads any save (old or current) and returns a valid, current GameState.
+ * Throws SaveError with a friendly message if the data cannot be used.
+ */
+export function migrateSave(
+  raw: unknown,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+  targetVersion: number = CURRENT_SCHEMA_VERSION,
+): GameState {
+  if (!isRecord(raw) || !isRecord(raw.state)) {
+    throw new SaveError('This file is not a Reading Village save.');
+  }
+  const version = raw.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new SaveError('This save has no valid version number.');
+  }
+  if (version > targetVersion) {
+    throw new SaveError(
+      'This save comes from a newer version of the game. Reload the page and try again.',
+    );
+  }
+
+  let state = raw.state;
+  for (let v = version; v < targetVersion; v++) {
+    const migrate = migrations[v];
+    if (!migrate) throw new SaveError(`There is no way to upgrade saves from version ${v}.`);
+    state = migrate(state);
+  }
+  return normalizeState(state);
+}
+
+/**
+ * Fills in anything missing with defaults and drops values of the wrong type.
+ * This keeps the game safe even if a save was edited by hand.
+ */
+export function normalizeState(raw: UnknownRecord): GameState {
+  const base = createInitialState();
+  const pick = (key: keyof GameState): UnknownRecord => (isRecord(raw[key]) ? raw[key] : {});
+  const num = (value: unknown, fallback: number, min = 0) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min ? value : fallback;
+
+  const profile = pick('profile');
+  const progress = pick('progress');
+  const world = pick('world');
+  const settings = pick('settings');
+  const position = isRecord(world.position) ? world.position : null;
+
+  return {
+    profile: {
+      name: typeof profile.name === 'string' ? profile.name.slice(0, 40) : base.profile.name,
+      createdAt: typeof profile.createdAt === 'string' ? profile.createdAt : null,
+    },
+    progress: {
+      level: Math.floor(num(progress.level, 1, 1)),
+      xp: num(progress.xp, 0),
+      coins: Math.floor(num(progress.coins, 0)),
+    },
+    // Books and the reading log get full validation in the step that adds them
+    books: Array.isArray(raw.books) ? (raw.books as GameState['books']) : [],
+    readingLog: Array.isArray(raw.readingLog) ? (raw.readingLog as GameState['readingLog']) : [],
+    world: {
+      position:
+        position && typeof position.x === 'number' && typeof position.y === 'number'
+          ? { x: position.x, y: position.y }
+          : null,
+      visited: Array.isArray(world.visited)
+        ? world.visited.filter((id): id is string => typeof id === 'string')
+        : [],
+    },
+    settings: {
+      sound: typeof settings.sound === 'boolean' ? settings.sound : base.settings.sound,
+      theme: settings.theme === 'night' ? 'night' : 'day',
+    },
+  };
+}

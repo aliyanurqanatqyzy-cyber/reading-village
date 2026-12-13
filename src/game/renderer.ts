@@ -1,22 +1,60 @@
 import { TILE, WORLD_W, WORLD_H } from './constants.js';
+import type { CollisionWorld } from './collision.js';
+import type { Camera } from './camera.js';
+import type { Body, Drawable, PlacedSprite } from './types.js';
+
+export interface View {
+  /** Whole-number zoom of the pixel art (2-5). */
+  zoom: number;
+  /** zoom × devicePixelRatio: world pixel -> canvas pixel. */
+  scale: number;
+  /** Visible area in world pixels. */
+  width: number;
+  height: number;
+}
+
+export interface Scene {
+  camera: Camera;
+  ground: HTMLCanvasElement;
+  props: readonly PlacedSprite[];
+  entities: readonly Drawable[];
+  background: string;
+  debug: { world: CollisionWorld; bodies: readonly Body[] } | null;
+}
+
+export interface Renderer {
+  readonly view: Readonly<View>;
+  resize(): void;
+  draw(scene: Scene): void;
+}
+
+interface Area {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
 /**
  * Picks a whole-number zoom so pixel art stays crisp.
  * Aim: roughly 30 tiles across on a laptop, about 12 on a phone.
  */
-export function computeZoom(cssWidth, cssHeight) {
+export function computeZoom(cssWidth: number, cssHeight: number): number {
   const zoom = Math.min(Math.floor(cssWidth / 400), Math.floor(cssHeight / 250));
   return Math.max(2, Math.min(zoom, 5));
 }
 
-/**
- * Draws the world onto the visible canvas.
- * @param {HTMLCanvasElement} canvas
- */
-export function createRenderer(canvas) {
+function get2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const view = { zoom: 2, scale: 2, width: 0, height: 0 };
-  const visible = []; // reused list of things to draw this frame
+  if (!ctx) throw new Error('Canvas 2D is not supported in this browser.');
+  return ctx;
+}
+
+/** Draws the world onto the visible canvas. */
+export function createRenderer(canvas: HTMLCanvasElement): Renderer {
+  const ctx = get2dContext(canvas);
+  const view: View = { zoom: 2, scale: 2, width: 0, height: 0 };
+  const visible: Drawable[] = []; // reused list of things to draw this frame
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -30,10 +68,7 @@ export function createRenderer(canvas) {
     ctx.imageSmoothingEnabled = false; // resizing a canvas resets this
   }
 
-  /**
-   * @param {{ camera: {x:number,y:number}, ground: HTMLCanvasElement, props: any[], entities: any[], background: string, debug?: any }} scene
-   */
-  function draw({ camera, ground, props, entities, background, debug }) {
+  function draw({ camera, ground, props, entities, background, debug }: Scene) {
     const s = view.scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = background;
@@ -50,17 +85,19 @@ export function createRenderer(canvas) {
     if (sw > 0 && sh > 0) ctx.drawImage(ground, sx, sy, sw, sh, sx, sy, sw, sh);
 
     // 2. Tall things, sorted by their feet so nearer objects cover farther ones
-    const left = camera.x - 8;
-    const top = camera.y - 8;
-    const right = camera.x + view.width + 8;
-    const bottom = camera.y + view.height + 8;
+    const area: Area = {
+      left: camera.x - 8,
+      top: camera.y - 8,
+      right: camera.x + view.width + 8,
+      bottom: camera.y + view.height + 8,
+    };
     visible.length = 0;
     for (const prop of props) {
       if (
-        prop.left < right &&
-        prop.left + prop.sprite.width > left &&
-        prop.top < bottom &&
-        prop.top + prop.sprite.height > top
+        prop.left < area.right &&
+        prop.left + prop.sprite.width > area.left &&
+        prop.top < area.bottom &&
+        prop.top + prop.sprite.height > area.top
       ) {
         visible.push(prop);
       }
@@ -69,17 +106,21 @@ export function createRenderer(canvas) {
     visible.sort((a, b) => a.sortY - b.sortY);
 
     for (const item of visible) {
-      if (item.draw) item.draw(ctx);
+      if ('draw' in item) item.draw(ctx);
       else ctx.drawImage(item.sprite.canvas, item.left, item.top);
     }
 
-    if (debug) drawDebug(ctx, debug, { left, top, right, bottom });
+    if (debug) drawDebug(ctx, debug, area);
   }
 
   return { resize, draw, view };
 }
 
-function drawDebug(ctx, { world, bodies }, area) {
+function drawDebug(
+  ctx: CanvasRenderingContext2D,
+  { world, bodies }: NonNullable<Scene['debug']>,
+  area: Area,
+): void {
   ctx.fillStyle = 'rgba(220, 40, 60, 0.35)';
   const c0 = Math.max(0, Math.floor(area.left / TILE));
   const r0 = Math.max(0, Math.floor(area.top / TILE));

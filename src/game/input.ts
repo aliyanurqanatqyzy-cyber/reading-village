@@ -1,4 +1,6 @@
-const MOVE_KEYS = Object.freeze({
+import type { Direction, Point } from './types.js';
+
+const MOVE_KEYS: Readonly<Record<string, Direction>> = Object.freeze({
   KeyW: 'up',
   ArrowUp: 'up',
   KeyS: 'down',
@@ -12,22 +14,27 @@ const MOVE_KEYS = Object.freeze({
 const RUN_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
 
 /** True when the user is typing in a form field, so game keys must not react. */
-export function isTypingTarget(element) {
-  if (!element) return false;
-  return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-/**
- * Keyboard state for movement. Action keys (E, M, Q, Esc) are added in later steps.
- * @param {Window} target
- */
-export function createInput(target = window) {
-  const held = new Set();
-  const run = new Set();
-  const move = { x: 0, y: 0 }; // reused every frame to avoid garbage
+export interface Input {
+  /** Direction the player wants to move, each axis -1, 0 or 1. The object is reused. */
+  getMove(): Readonly<Point>;
+  isRunning(): boolean;
+  setEnabled(value: boolean): void;
+  destroy(): void;
+}
+
+/** Keyboard state for movement. Action keys (E, M, Q, J, Esc) are added in later steps. */
+export function createInput(target: Window = window): Input {
+  const held = new Set<Direction>();
+  const run = new Set<string>();
+  const move: Point = { x: 0, y: 0 }; // reused every frame to avoid garbage
   let enabled = true;
 
-  function onKeyDown(event) {
+  function onKeyDown(event: KeyboardEvent) {
     if (!enabled || isTypingTarget(event.target)) return;
     const direction = MOVE_KEYS[event.code];
     if (direction) {
@@ -38,7 +45,7 @@ export function createInput(target = window) {
     }
   }
 
-  function onKeyUp(event) {
+  function onKeyUp(event: KeyboardEvent) {
     const direction = MOVE_KEYS[event.code];
     if (direction) held.delete(direction);
     run.delete(event.code);
@@ -54,7 +61,6 @@ export function createInput(target = window) {
   target.addEventListener('blur', clear); // keys released in another window would otherwise "stick"
 
   return {
-    /** Direction the player wants to move, each axis -1, 0 or 1. */
     getMove() {
       move.x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       move.y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);

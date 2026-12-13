@@ -1,10 +1,9 @@
 /**
  * Small seeded random number generator (mulberry32).
  * The same seed always gives the same sequence, so the village looks identical on every load.
- * @param {number} seed
- * @returns {() => number} function returning a float in [0, 1)
+ * Returns a function that gives a float in [0, 1).
  */
-export function createRng(seed) {
+export function createRng(seed: number): () => number {
   let state = seed >>> 0;
   return function next() {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -15,11 +14,8 @@ export function createRng(seed) {
   };
 }
 
-/**
- * Stable pseudo-random value for a grid cell. Used for small details like grass speckles.
- * @returns {number} float in [0, 1)
- */
-export function hashCell(col, row, salt = 0) {
+/** Stable pseudo-random value in [0, 1) for a grid cell. Used for small details like grass. */
+export function hashCell(col: number, row: number, salt = 0): number {
   let h = Math.imul(col, 374761393) + Math.imul(row, 668265263) + Math.imul(salt, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;

@@ -1,6 +1,6 @@
 import { TILE, WORLD_W, WORLD_H } from './constants.js';
-import { createVillageMap } from './map.js';
-import { WORLD_PALETTES } from './palette.js';
+import { createVillageMap, type VillageMap } from './map.js';
+import { WORLD_PALETTES, type WorldPalette } from './palette.js';
 import { createCollisionWorld } from './collision.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createCamera, updateCamera } from './camera.js';
@@ -16,13 +16,39 @@ import {
   buildPlayerFrames,
   buildRoundTree,
   buildSnowman,
+  type PlayerFrames,
 } from './sprites.js';
+import type { Drawable, PlacedSprite, Point, Season, Sprite } from './types.js';
+
+/** How often the game reports the player's position (for saving). */
+const REPORT_POSITION_EVERY = 1; // seconds
+
+export interface GameOptions {
+  season: Season;
+  debug?: boolean;
+  fpsElement?: HTMLElement | null;
+  /** Where to place the player, for example from a save. Ignored if that spot is blocked. */
+  startPosition?: Point | null;
+  onPlayerMoved?: (position: Point) => void;
+}
+
+export interface Game {
+  /** Turns keyboard control off while a modal is open. */
+  setInputEnabled(enabled: boolean): void;
+  destroy(): void;
+}
+
+interface WorldArt {
+  ground: HTMLCanvasElement;
+  props: PlacedSprite[];
+  playerFrames: PlayerFrames;
+}
 
 /**
  * Pre-draws every sprite and turns map props into drawable items
  * with a fixed screen position and a depth value (sortY).
  */
-function createWorldArt(map, palette) {
+function createWorldArt(map: VillageMap, palette: WorldPalette): WorldArt {
   const shared = {
     pine: buildPine(palette),
     round: buildRoundTree(palette),
@@ -31,23 +57,20 @@ function createWorldArt(map, palette) {
     lighthouse: buildLighthouse(palette),
   };
 
-  const placeAt = (sprite, x, y) => ({
+  const placeAt = (sprite: Sprite, x: number, y: number, sortY = y): PlacedSprite => ({
     sprite,
     left: Math.round(x - sprite.anchorX),
     top: Math.round(y - sprite.anchorY),
-    sortY: y,
+    sortY,
   });
 
-  const props = map.props.map((prop) => {
-    const sprite = prop.kind === 'tree' ? shared[prop.variant] : shared[prop.kind];
-    return { ...placeAt(sprite, prop.x, prop.y), kind: prop.kind };
-  });
+  const props = map.props.map((prop) =>
+    placeAt(prop.kind === 'tree' ? shared[prop.variant] : shared[prop.kind], prop.x, prop.y),
+  );
 
-  const houses = map.buildings.map((b) => {
-    const house = buildHouse(b, palette);
-    const item = placeAt(house.sprite, b.col * TILE, b.row * TILE);
-    return { ...item, kind: 'building', id: b.id, sortY: (b.row + b.h) * TILE };
-  });
+  const houses = map.buildings.map((b) =>
+    placeAt(buildHouse(b, palette).sprite, b.col * TILE, b.row * TILE, (b.row + b.h) * TILE),
+  );
 
   return {
     ground: buildGround(map, palette),
@@ -56,26 +79,32 @@ function createWorldArt(map, palette) {
   };
 }
 
-/**
- * Starts the game on a canvas.
- * @param {HTMLCanvasElement} canvas
- * @param {{ season: string, debug?: boolean, fpsElement?: HTMLElement | null }} options
- */
-export function createGame(canvas, { season, debug = false, fpsElement = null }) {
+/** Starts the game on a canvas. */
+export function createGame(
+  canvas: HTMLCanvasElement,
+  { season, debug = false, fpsElement = null, startPosition = null, onPlayerMoved }: GameOptions,
+): Game {
   const palette = WORLD_PALETTES[season];
   const map = createVillageMap({ season });
   const art = createWorldArt(map, palette);
   const world = createCollisionWorld(map);
-  const player = createPlayer(map.spawn.x, map.spawn.y);
+
+  // A saved position may be inside something new (the map changes between versions)
+  const start =
+    startPosition && !world.isBlocked(startPosition.x - 5, startPosition.y - 5, 10, 5)
+      ? startPosition
+      : map.spawn;
+  const player = createPlayer(start.x, start.y);
   const camera = createCamera();
   const input = createInput(window);
   const renderer = createRenderer(canvas);
 
   // The player is drawn through a tiny object that the renderer sorts with the props
-  const playerDrawable = {
+  const playerDrawable: Drawable = {
     sortY: player.y,
     draw(ctx) {
       const frame = art.playerFrames[player.direction][player.frame];
+      if (!frame) return;
       ctx.drawImage(
         frame.canvas,
         Math.round(player.x - frame.anchorX),
@@ -88,8 +117,9 @@ export function createGame(canvas, { season, debug = false, fpsElement = null })
 
   let fpsFrames = 0;
   let fpsTime = 0;
+  let reportTimer = 0;
 
-  function update(dt) {
+  function update(dt: number) {
     updatePlayer(player, dt, input.getMove(), input.isRunning(), world);
     playerDrawable.sortY = player.y;
     updateCamera(camera, player, dt, {
@@ -98,6 +128,12 @@ export function createGame(canvas, { season, debug = false, fpsElement = null })
       viewW: renderer.view.width,
       viewH: renderer.view.height,
     });
+
+    reportTimer += dt;
+    if (onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
+      reportTimer = 0;
+      onPlayerMoved({ x: Math.round(player.x), y: Math.round(player.y) });
+    }
 
     if (fpsElement) {
       fpsFrames++;
@@ -128,6 +164,7 @@ export function createGame(canvas, { season, debug = false, fpsElement = null })
   loop.start();
 
   return {
+    setInputEnabled: (enabled) => input.setEnabled(enabled),
     destroy() {
       loop.destroy();
       input.destroy();

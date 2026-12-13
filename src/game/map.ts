@@ -1,14 +1,63 @@
 import { TILE, MAP_COLS, MAP_ROWS } from './constants.js';
 import { createRng } from './random.js';
+import type { Point, Rect, Season } from './types.js';
+
+export type TileType = 0 | 1 | 2 | 3 | 4;
+export type BuildingId =
+  'cabin' | 'library' | 'bookshelf' | 'clock-tower' | 'observatory' | 'post-office';
+export type BuildingStyle = 'gable' | 'tower' | 'dome';
+
+export interface BuildingDef {
+  id: BuildingId;
+  name: string;
+  col: number;
+  row: number;
+  w: number;
+  h: number;
+  style: BuildingStyle;
+  roof: string;
+  wall: string;
+}
+
+export interface Building extends BuildingDef {
+  door: Point;
+}
+
+export type MapProp =
+  | { kind: 'lamp'; x: number; y: number; lampIndex: number }
+  | { kind: 'tree'; variant: 'pine' | 'round'; x: number; y: number }
+  | { kind: 'snowman' | 'lighthouse'; x: number; y: number };
+
+export interface LowProp {
+  kind: 'bench' | 'campfire';
+  col: number;
+  row: number;
+}
+
+export interface VillageMap {
+  cols: number;
+  rows: number;
+  tiles: Uint8Array;
+  blocked: Uint8Array;
+  buildings: Building[];
+  fences: Array<{ col: number; row: number }>;
+  props: MapProp[];
+  lowProps: LowProp[];
+  rects: Rect[];
+  spawn: Point;
+  tileAt(col: number, row: number): number;
+}
+
+type Tile = readonly [col: number, row: number];
 
 /** Ground tile types. */
-export const T = Object.freeze({ GRASS: 0, PATH: 1, PLAZA: 2, SAND: 3, WATER: 4 });
+export const T = Object.freeze({ GRASS: 0, PATH: 1, PLAZA: 2, SAND: 3, WATER: 4 } as const);
 
 /**
  * The six buildings. `col/row/w/h` is the footprint in tiles (the part you cannot walk through).
  * All widths are even so the door sits exactly in the middle.
  */
-export const BUILDINGS = Object.freeze([
+export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
   {
     id: 'cabin',
     name: 'My Cabin',
@@ -78,7 +127,7 @@ export const BUILDINGS = Object.freeze([
 ]);
 
 /** 24 lamp posts. Every finished book will light one of them (in a later step). */
-const LAMP_TILES = [
+const LAMP_TILES: readonly Tile[] = [
   // top path
   [14, 12],
   [22, 12],
@@ -110,18 +159,18 @@ const LAMP_TILES = [
   [34, 24],
 ];
 
-const BENCH_TILES = [
+const BENCH_TILES: readonly Tile[] = [
   [22, 18],
   [37, 18],
   [20, 35],
 ];
-const CAMPFIRE_TILE = [12, 36];
-const SNOWMAN_TILE = [40, 27];
+const CAMPFIRE_TILE: Tile = [12, 36];
+const SNOWMAN_TILE: Tile = [40, 27];
 const LIGHTHOUSE = { col: 54, row: 35, w: 3, h: 2 };
 
 /** Fence pieces on row 33, with gaps so you can walk down to the beach. */
 const FENCE_ROW = 33;
-const FENCE_RUNS = [
+const FENCE_RUNS: readonly Tile[] = [
   [3, 14],
   [17, 27],
   [32, 44],
@@ -130,16 +179,28 @@ const FENCE_RUNS = [
 
 /**
  * Builds all map data: tiles, blocked cells, props and collision rectangles.
- * @param {{ season: string, seed?: number }} options
  */
-export function createVillageMap({ season, seed = 7 }) {
+export function createVillageMap({
+  season,
+  seed = 7,
+}: {
+  season: Season;
+  seed?: number;
+}): VillageMap {
   const tiles = new Uint8Array(MAP_COLS * MAP_ROWS); // GRASS by default
   const blocked = new Uint8Array(MAP_COLS * MAP_ROWS);
   const occupied = new Uint8Array(MAP_COLS * MAP_ROWS); // used only while placing trees
-  const index = (c, r) => r * MAP_COLS + c;
-  const inside = (c, r) => c >= 0 && r >= 0 && c < MAP_COLS && r < MAP_ROWS;
+  const index = (c: number, r: number) => r * MAP_COLS + c;
+  const inside = (c: number, r: number) => c >= 0 && r >= 0 && c < MAP_COLS && r < MAP_ROWS;
 
-  const fill = (grid, value, c0, r0, c1, r1) => {
+  const fill = (
+    grid: Uint8Array,
+    value: number,
+    c0: number,
+    r0: number,
+    c1: number,
+    r1: number,
+  ) => {
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) if (inside(c, r)) grid[index(c, r)] = value;
     }
@@ -157,7 +218,7 @@ export function createVillageMap({ season, seed = 7 }) {
   fill(tiles, T.PLAZA, 24, 16, 35, 25); // village square
 
   // Buildings, their doors and the short path from each door
-  const buildings = BUILDINGS.map((b) => {
+  const buildings: Building[] = BUILDINGS.map((b) => {
     const centerCol = b.col + b.w / 2;
     fill(blocked, 1, b.col, b.row, b.col + b.w - 1, b.row + b.h - 1);
     fill(occupied, 1, b.col - 1, b.row - 1, b.col + b.w, b.row + b.h + 1);
@@ -177,7 +238,7 @@ export function createVillageMap({ season, seed = 7 }) {
   fill(blocked, 1, MAP_COLS - 2, 0, MAP_COLS - 1, 37);
   fill(blocked, 1, 0, 38, MAP_COLS - 1, MAP_ROWS - 1);
 
-  const fences = [];
+  const fences: VillageMap['fences'] = [];
   for (const [c0, c1] of FENCE_RUNS) {
     for (let c = c0; c <= c1; c++) {
       if (tiles[index(c, FENCE_ROW)] !== T.GRASS) continue; // keep road crossings open
@@ -197,13 +258,16 @@ export function createVillageMap({ season, seed = 7 }) {
   );
 
   /** Collision rectangles in world pixels, for things smaller than a tile. */
-  const rects = [];
+  const rects: Rect[] = [];
   /** Tall things drawn in depth order together with the player. */
-  const props = [];
+  const props: MapProp[] = [];
   /** Low things painted once into the ground layer. */
-  const lowProps = [];
+  const lowProps: LowProp[] = [];
 
-  const anchorOf = (c, r) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE - 2 });
+  const anchorOf = (c: number, r: number): Point => ({
+    x: c * TILE + TILE / 2,
+    y: r * TILE + TILE - 2,
+  });
 
   LAMP_TILES.forEach(([c, r], lampIndex) => {
     const { x, y } = anchorOf(c, r);
@@ -236,10 +300,10 @@ export function createVillageMap({ season, seed = 7 }) {
 
   // Trees: a dense border, then a few scattered ones on free grass
   const rng = createRng(seed);
-  const addTree = (c, r, jitter = true) => {
+  const addTree = (c: number, r: number, jitter = true) => {
     const { x, y } = anchorOf(c, r);
     const jx = jitter ? Math.round((rng() - 0.5) * 6) : 0;
-    const variant = rng() < 0.55 ? 'pine' : 'round';
+    const variant = rng() < 0.55 ? ('pine' as const) : ('round' as const);
     props.push({ kind: 'tree', variant, x: x + jx, y });
     rects.push({ x: x + jx - 3, y: y - 4, w: 6, h: 4 });
   };
@@ -253,7 +317,7 @@ export function createVillageMap({ season, seed = 7 }) {
     addTree(MAP_COLS - 2, r + 1);
   }
 
-  const isClearGrass = (c, r) => {
+  const isClearGrass = (c: number, r: number) => {
     for (let y = r - 2; y <= r + 1; y++) {
       for (let x = c - 1; x <= c + 1; x++) {
         if (!inside(x, y)) return false;
@@ -275,6 +339,7 @@ export function createVillageMap({ season, seed = 7 }) {
   }
 
   const cabin = buildings.find((b) => b.id === 'cabin');
+  if (!cabin) throw new Error('The map needs a cabin to place the player.');
 
   return {
     cols: MAP_COLS,
@@ -286,8 +351,7 @@ export function createVillageMap({ season, seed = 7 }) {
     props,
     lowProps,
     rects,
-    lighthouse: LIGHTHOUSE,
     spawn: { x: cabin.door.x, y: cabin.door.y + TILE * 1.5 },
-    tileAt: (c, r) => (inside(c, r) ? tiles[index(c, r)] : T.WATER),
+    tileAt: (c: number, r: number) => (inside(c, r) ? (tiles[index(c, r)] ?? T.WATER) : T.WATER),
   };
 }

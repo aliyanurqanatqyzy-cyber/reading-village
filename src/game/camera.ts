@@ -1,18 +1,31 @@
+import type { Point } from './types.js';
+
 /** How quickly the camera catches up with its target. Higher = snappier. */
 const FOLLOW_SPEED = 7;
 
-export function createCamera() {
+export interface Camera extends Point {
+  ready: boolean;
+}
+
+export interface CameraBounds {
+  worldW: number;
+  worldH: number;
+  viewW: number;
+  viewH: number;
+}
+
+export function createCamera(): Camera {
   return { x: 0, y: 0, ready: false };
 }
 
-/**
- * Smoothly moves the camera so the target stays centred, without showing outside the world.
- * @param {{x:number,y:number,ready:boolean}} camera
- * @param {{x:number,y:number}} target
- * @param {number} dt seconds since last frame
- * @param {{worldW:number,worldH:number,viewW:number,viewH:number}} bounds
- */
-export function updateCamera(camera, target, dt, { worldW, worldH, viewW, viewH }) {
+/** Smoothly moves the camera so the target stays centred, without showing outside the world. */
+export function updateCamera(
+  camera: Camera,
+  target: Point,
+  dt: number,
+  bounds: CameraBounds,
+): void {
+  const { worldW, worldH, viewW, viewH } = bounds;
   // Aim slightly above the feet so the character is visually centred
   const goalX = clamp(target.x - viewW / 2, worldW - viewW);
   const goalY = clamp(target.y - 10 - viewH / 2, worldH - viewH);
@@ -31,7 +44,7 @@ export function updateCamera(camera, target, dt, { worldW, worldH, viewW, viewH 
 }
 
 /** Keeps value in [0, max]; if the view is bigger than the world, centres it instead. */
-function clamp(value, max) {
+function clamp(value: number, max: number): number {
   if (max <= 0) return max / 2;
   return Math.min(Math.max(value, 0), max);
 }

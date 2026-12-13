@@ -1,12 +1,21 @@
+import type { Body, Direction, Point } from './types.js';
+import type { CollisionWorld } from './collision.js';
+
 const WALK_SPEED = 72; // world pixels per second
 const RUN_SPEED = 128;
 const FRAMES_PER_SECOND = 8;
 
-/**
- * The player. `x/y` is the centre of the feet, which is also what we sort by for depth.
- * `halfW/height` describe the small collision box around the feet.
- */
-export function createPlayer(x, y) {
+export interface Player extends Body {
+  direction: Direction;
+  moving: boolean;
+  running: boolean;
+  animTime: number;
+  /** Walk frame 0-3. Frames 0 and 2 are standing, 1 and 3 are steps. */
+  frame: number;
+}
+
+/** `x/y` is the centre of the feet, which is also what we sort by for depth. */
+export function createPlayer(x: number, y: number): Player {
   return {
     x,
     y,
@@ -20,14 +29,13 @@ export function createPlayer(x, y) {
   };
 }
 
-/**
- * @param {ReturnType<typeof createPlayer>} player
- * @param {number} dt
- * @param {{x:number,y:number}} move direction from input
- * @param {boolean} running
- * @param {{ moveBody: Function }} world
- */
-export function updatePlayer(player, dt, move, running, world) {
+export function updatePlayer(
+  player: Player,
+  dt: number,
+  move: Readonly<Point>,
+  running: boolean,
+  world: Pick<CollisionWorld, 'moveBody'>,
+): void {
   const length = Math.hypot(move.x, move.y);
   player.moving = length > 0;
   player.running = running && player.moving;
@@ -40,9 +48,7 @@ export function updatePlayer(player, dt, move, running, world) {
 
   // Normalise so diagonal movement is not faster than straight movement
   const speed = player.running ? RUN_SPEED : WALK_SPEED;
-  const dx = (move.x / length) * speed * dt;
-  const dy = (move.y / length) * speed * dt;
-  world.moveBody(player, dx, dy);
+  world.moveBody(player, (move.x / length) * speed * dt, (move.y / length) * speed * dt);
 
   player.direction = facing(move, player.direction);
   player.animTime += dt * (player.running ? 1.6 : 1);
@@ -50,7 +56,7 @@ export function updatePlayer(player, dt, move, running, world) {
 }
 
 /** Picks a facing direction; horizontal wins on diagonals, the old one is kept otherwise. */
-function facing(move, current) {
+function facing(move: Readonly<Point>, current: Direction): Direction {
   if (move.x !== 0) return move.x > 0 ? 'right' : 'left';
   if (move.y !== 0) return move.y > 0 ? 'down' : 'up';
   return current;

@@ -1,10 +1,12 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
 
-export default [
-  { ignores: ['dist/', 'node_modules/', 'coverage/'] },
+export default tseslint.config(
+  { ignores: ['dist/', 'node_modules/', 'coverage/', 'playwright-report/', 'test-results/'] },
   js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
     languageOptions: {
       ecmaVersion: 'latest',
@@ -12,14 +14,16 @@ export default [
       globals: { ...globals.browser },
     },
     rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/consistent-type-imports': 'error',
       eqeqeq: ['error', 'always'],
       'prefer-const': 'error',
     },
   },
   {
-    files: ['tests/**', '*.config.js'],
+    files: ['tests/**', '*.config.{js,ts}'],
     languageOptions: { globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   prettier,
-];
+);
