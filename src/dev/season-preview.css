@@ -1,0 +1,90 @@
+body {
+  margin: 0;
+  background: #f4f6fb;
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.preview {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.preview h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 600;
+}
+
+.preview__lead {
+  margin: 0.25rem 0 1.5rem;
+  color: var(--color-text-muted);
+}
+
+.preview__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+.season {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.season canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.season figcaption {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.season h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.season p {
+  margin: 0.25rem 0;
+  color: var(--color-text-muted);
+}
+
+.season__hero strong {
+  color: var(--ink);
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches li {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(29, 43, 79, 0.15);
+  border-radius: 6px;
+  background: var(--swatch);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

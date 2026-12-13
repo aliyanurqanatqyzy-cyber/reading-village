@@ -18,6 +18,8 @@ export interface Scene {
   ground: HTMLCanvasElement;
   props: readonly PlacedSprite[];
   entities: readonly Drawable[];
+  /** Drawn above everything else, in world coordinates (weather). */
+  effects: ReadonlyArray<{ draw(ctx: CanvasRenderingContext2D): void }>;
   background: string;
   debug: { world: CollisionWorld; bodies: readonly Body[] } | null;
 }
@@ -68,7 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx.imageSmoothingEnabled = false; // resizing a canvas resets this
   }
 
-  function draw({ camera, ground, props, entities, background, debug }: Scene) {
+  function draw({ camera, ground, props, entities, effects, background, debug }: Scene) {
     const s = view.scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = background;
@@ -109,6 +111,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       if ('draw' in item) item.draw(ctx);
       else ctx.drawImage(item.sprite.canvas, item.left, item.top);
     }
+
+    for (const effect of effects) effect.draw(ctx);
 
     if (debug) drawDebug(ctx, debug, area);
   }

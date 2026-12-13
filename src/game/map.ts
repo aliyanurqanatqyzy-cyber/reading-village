@@ -17,6 +17,7 @@ export interface BuildingDef {
   style: BuildingStyle;
   roof: string;
   wall: string;
+  doorColor: string;
 }
 
 export interface Building extends BuildingDef {
@@ -25,11 +26,15 @@ export interface Building extends BuildingDef {
 
 export type MapProp =
   | { kind: 'lamp'; x: number; y: number; lampIndex: number }
-  | { kind: 'tree'; variant: 'pine' | 'round'; x: number; y: number }
-  | { kind: 'snowman' | 'lighthouse'; x: number; y: number };
+  | { kind: 'tree'; variant: 'pine' | 'round'; tint: number; x: number; y: number }
+  | {
+      kind: 'snowman' | 'lighthouse' | 'sunflowers' | 'umbrella' | 'sapling';
+      x: number;
+      y: number;
+    };
 
 export interface LowProp {
-  kind: 'bench' | 'campfire';
+  kind: 'bench' | 'campfire' | 'tulips' | 'pumpkins' | 'shells' | 'leafPile' | 'snowPile';
   col: number;
   row: number;
 }
@@ -66,8 +71,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 6,
     h: 5,
     style: 'gable',
-    roof: '#7A4E6D',
-    wall: '#D8CFC0',
+    roof: '#E84A8A',
+    wall: '#FFF1DC',
+    doorColor: '#18B892',
   },
   {
     id: 'library',
@@ -77,8 +83,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 8,
     h: 6,
     style: 'gable',
-    roof: '#3F5E7A',
-    wall: '#CFC8B8',
+    roof: '#3D7BF0',
+    wall: '#F6EDDF',
+    doorColor: '#FFC933',
   },
   {
     id: 'bookshelf',
@@ -88,8 +95,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 8,
     h: 6,
     style: 'gable',
-    roof: '#8A5A3B',
-    wall: '#D6CDBA',
+    roof: '#FF8A3D',
+    wall: '#FFEBD3',
+    doorColor: '#3D7BF0',
   },
   {
     id: 'clock-tower',
@@ -99,8 +107,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 4,
     h: 8,
     style: 'tower',
-    roof: '#4C6B57',
-    wall: '#C9C2B2',
+    roof: '#18B892',
+    wall: '#EFE8DC',
+    doorColor: '#E84A8A',
   },
   {
     id: 'observatory',
@@ -110,8 +119,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 8,
     h: 6,
     style: 'dome',
-    roof: '#2F4A6B',
-    wall: '#CBC6BA',
+    roof: '#6C5CE7',
+    wall: '#EEF0F8',
+    doorColor: '#FFC933',
   },
   {
     id: 'post-office',
@@ -121,8 +131,9 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     w: 6,
     h: 5,
     style: 'gable',
-    roof: '#A8473F',
-    wall: '#DCD3C2',
+    roof: '#F2453D',
+    wall: '#FFF4E8',
+    doorColor: '#2E6BE6',
   },
 ]);
 
@@ -166,6 +177,47 @@ const BENCH_TILES: readonly Tile[] = [
 ];
 const CAMPFIRE_TILE: Tile = [12, 36];
 const SNOWMAN_TILE: Tile = [40, 27];
+
+/** Spots next to houses and on the square. What grows there depends on the season. */
+const GARDEN_SPOTS: readonly Tile[] = [
+  [4, 30],
+  [9, 30], // cabin
+  [5, 19],
+  [10, 19], // library
+  [48, 19],
+  [53, 19], // bookshelf hall
+  [49, 30],
+  [54, 30], // post office
+  [10, 9],
+  [15, 9], // observatory
+  [22, 24],
+  [37, 24], // village square
+];
+
+/** Spots on the beach. */
+const BEACH_SPOTS: readonly Tile[] = [
+  [8, 35],
+  [25, 36],
+  [36, 35],
+  [44, 36],
+];
+
+type GardenKind = 'tulips' | 'sunflowers' | 'pumpkins' | 'sapling';
+type BeachKind = 'shells' | 'umbrella' | 'leafPile' | 'snowPile';
+
+const GARDEN_BY_SEASON: Readonly<Record<Season, GardenKind>> = {
+  spring: 'tulips',
+  summer: 'sunflowers',
+  autumn: 'pumpkins',
+  winter: 'sapling',
+};
+
+const BEACH_BY_SEASON: Readonly<Record<Season, BeachKind>> = {
+  spring: 'shells',
+  summer: 'umbrella',
+  autumn: 'leafPile',
+  winter: 'snowPile',
+};
 const LIGHTHOUSE = { col: 54, row: 35, w: 3, h: 2 };
 
 /** Fence pieces on row 33, with gaps so you can walk down to the beach. */
@@ -285,6 +337,28 @@ export function createVillageMap({
   lowProps.push({ kind: 'campfire', col: CAMPFIRE_TILE[0], row: CAMPFIRE_TILE[1] });
   rects.push({ x: CAMPFIRE_TILE[0] * TILE + 2, y: CAMPFIRE_TILE[1] * TILE + 4, w: 12, h: 10 });
 
+  // Seasonal decorations. Gardens are always solid, so paths stay the same all year.
+  const garden = GARDEN_BY_SEASON[season];
+  for (const [c, r] of GARDEN_SPOTS) {
+    const { x, y } = anchorOf(c, r);
+    if (garden === 'tulips' || garden === 'pumpkins')
+      lowProps.push({ kind: garden, col: c, row: r });
+    else props.push({ kind: garden, x, y });
+    rects.push({ x: c * TILE + 2, y: r * TILE + 6, w: 12, h: 8 });
+    occupied[index(c, r)] = 1;
+  }
+
+  const beach = BEACH_BY_SEASON[season];
+  for (const [c, r] of BEACH_SPOTS) {
+    const { x, y } = anchorOf(c, r);
+    if (beach === 'umbrella') {
+      props.push({ kind: 'umbrella', x, y });
+      rects.push({ x: x - 1, y: y - 3, w: 2, h: 3 }); // only the pole is solid
+    } else {
+      lowProps.push({ kind: beach, col: c, row: r });
+    }
+  }
+
   if (season === 'winter') {
     const { x, y } = anchorOf(...SNOWMAN_TILE);
     props.push({ kind: 'snowman', x, y });
@@ -304,7 +378,8 @@ export function createVillageMap({
     const { x, y } = anchorOf(c, r);
     const jx = jitter ? Math.round((rng() - 0.5) * 6) : 0;
     const variant = rng() < 0.55 ? ('pine' as const) : ('round' as const);
-    props.push({ kind: 'tree', variant, x: x + jx, y });
+    const tint = Math.floor(rng() * 3);
+    props.push({ kind: 'tree', variant, tint, x: x + jx, y });
     rects.push({ x: x + jx - 3, y: y - 4, w: 6, h: 4 });
   };
 

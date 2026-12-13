@@ -1,24 +1,15 @@
 import { TILE, WORLD_W, WORLD_H } from './constants.js';
-import { createVillageMap, type VillageMap } from './map.js';
-import { WORLD_PALETTES, type WorldPalette } from './palette.js';
+import { T, createVillageMap } from './map.js';
+import { createWeather } from './particles.js';
+import { WORLD_PALETTES } from './palette.js';
 import { createCollisionWorld } from './collision.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createLoop } from './loop.js';
 import { createRenderer } from './renderer.js';
-import {
-  buildGround,
-  buildHouse,
-  buildLamp,
-  buildLighthouse,
-  buildPine,
-  buildPlayerFrames,
-  buildRoundTree,
-  buildSnowman,
-  type PlayerFrames,
-} from './sprites.js';
-import type { Drawable, PlacedSprite, Point, Season, Sprite } from './types.js';
+import { createWorldArt } from './world-art.js';
+import type { Drawable, Point, Season } from './types.js';
 
 /** How often the game reports the player's position (for saving). */
 const REPORT_POSITION_EVERY = 1; // seconds
@@ -36,47 +27,6 @@ export interface Game {
   /** Turns keyboard control off while a modal is open. */
   setInputEnabled(enabled: boolean): void;
   destroy(): void;
-}
-
-interface WorldArt {
-  ground: HTMLCanvasElement;
-  props: PlacedSprite[];
-  playerFrames: PlayerFrames;
-}
-
-/**
- * Pre-draws every sprite and turns map props into drawable items
- * with a fixed screen position and a depth value (sortY).
- */
-function createWorldArt(map: VillageMap, palette: WorldPalette): WorldArt {
-  const shared = {
-    pine: buildPine(palette),
-    round: buildRoundTree(palette),
-    lamp: buildLamp(palette),
-    snowman: buildSnowman(palette),
-    lighthouse: buildLighthouse(palette),
-  };
-
-  const placeAt = (sprite: Sprite, x: number, y: number, sortY = y): PlacedSprite => ({
-    sprite,
-    left: Math.round(x - sprite.anchorX),
-    top: Math.round(y - sprite.anchorY),
-    sortY,
-  });
-
-  const props = map.props.map((prop) =>
-    placeAt(prop.kind === 'tree' ? shared[prop.variant] : shared[prop.kind], prop.x, prop.y),
-  );
-
-  const houses = map.buildings.map((b) =>
-    placeAt(buildHouse(b, palette).sprite, b.col * TILE, b.row * TILE, (b.row + b.h) * TILE),
-  );
-
-  return {
-    ground: buildGround(map, palette),
-    props: [...props, ...houses],
-    playerFrames: buildPlayerFrames(),
-  };
 }
 
 /** Starts the game on a canvas. */
@@ -98,6 +48,13 @@ export function createGame(
   const camera = createCamera();
   const input = createInput(window);
   const renderer = createRenderer(canvas);
+  const weather = createWeather({
+    season,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    isWater: (x, y) => map.tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) === T.WATER,
+  });
+  const effects = [weather];
+  const viewRect = { x: 0, y: 0, w: 0, h: 0 }; // reused every frame
 
   // The player is drawn through a tiny object that the renderer sorts with the props
   const playerDrawable: Drawable = {
@@ -129,6 +86,12 @@ export function createGame(
       viewH: renderer.view.height,
     });
 
+    viewRect.x = camera.x;
+    viewRect.y = camera.y;
+    viewRect.w = renderer.view.width;
+    viewRect.h = renderer.view.height;
+    weather.update(dt, viewRect);
+
     reportTimer += dt;
     if (onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
       reportTimer = 0;
@@ -152,6 +115,7 @@ export function createGame(
       ground: art.ground,
       props: art.props,
       entities,
+      effects,
       background: palette.waterDark,
       debug: debugInfo,
     });

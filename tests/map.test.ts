@@ -4,6 +4,7 @@ import { createCollisionWorld } from '../src/game/collision.js';
 import { TILE } from '../src/game/constants.js';
 import type { CollisionWorld } from '../src/game/collision.js';
 import type { Point } from '../src/game/types.js';
+import { SEASONS } from '../src/game/season.js';
 
 const PLAYER_BOX = { halfW: 5, height: 5 };
 
@@ -38,7 +39,7 @@ function reachableFrom(world: CollisionWorld, start: Point): (x: number, y: numb
     seen.has(key(Math.round(x / step) * step, Math.round(y / step) * step));
 }
 
-describe.each(['winter', 'summer'] as const)('village map (%s)', (season) => {
+describe.each(SEASONS)('village map (%s)', (season) => {
   const map = createVillageMap({ season });
   const world = createCollisionWorld(map);
 

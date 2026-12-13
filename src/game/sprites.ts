@@ -6,7 +6,7 @@ import { TILE, WORLD_W, WORLD_H } from './constants.js';
 import { T } from './map.js';
 import { hashCell } from './random.js';
 import type { BuildingDef, VillageMap } from './map.js';
-import type { WorldPalette } from './palette.js';
+import type { TreeColors, WorldPalette } from './palette.js';
 import type { Direction, Point, Rect, Sprite } from './types.js';
 
 export interface HouseArt {
@@ -144,8 +144,29 @@ export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement
   for (const item of map.lowProps) {
     const x = item.col * TILE;
     const y = item.row * TILE;
-    if (item.kind === 'bench') drawBench(ctx, p, x, y);
-    if (item.kind === 'campfire') drawCampfire(ctx, p, x, y);
+    switch (item.kind) {
+      case 'bench':
+        drawBench(ctx, p, x, y);
+        break;
+      case 'campfire':
+        drawCampfire(ctx, p, x, y);
+        break;
+      case 'tulips':
+        drawTulips(ctx, p, x, y, item.col);
+        break;
+      case 'pumpkins':
+        drawPumpkins(ctx, p, x, y);
+        break;
+      case 'shells':
+        drawShells(ctx, x, y);
+        break;
+      case 'leafPile':
+        drawLeafPile(ctx, p, x, y);
+        break;
+      case 'snowPile':
+        drawSnowPile(ctx, p, x, y);
+        break;
+    }
   }
 
   return canvas;
@@ -294,8 +315,8 @@ function drawWater(
 }
 
 function drawFence(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
-  const wood = '#8B6A4E';
-  const dark = '#5E4636';
+  const wood = p.wood;
+  const dark = p.woodDark;
   rect(ctx, wood, x, y + 6, TILE, 2);
   rect(ctx, wood, x, y + 10, TILE, 2);
   rect(ctx, dark, x, y + 8, TILE, 1);
@@ -308,8 +329,8 @@ function drawFence(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y:
 }
 
 function drawBench(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
-  const wood = '#9A6B45';
-  const dark = '#6B4A35';
+  const wood = p.wood;
+  const dark = p.woodDark;
   rect(ctx, p.shadow, x + 1, y + 13, 14, 2);
   rect(ctx, p.metal, x + 2, y + 9, 2, 5);
   rect(ctx, p.metal, x + 12, y + 9, 2, 5);
@@ -331,14 +352,137 @@ function drawCampfire(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number,
     rect(ctx, pick(p.stone, i % 2 ? 0 : 2), sx, sy, 3, 2);
     rect(ctx, p.stoneLight, sx, sy, 2, 1);
   }
-  rect(ctx, '#6B4A35', cx - 4, cy - 1, 8, 2);
-  rect(ctx, '#523829', cx - 1, cy - 3, 2, 6);
+  rect(ctx, p.woodDark, cx - 4, cy - 1, 8, 2);
+  rect(ctx, p.trunkDark, cx - 1, cy - 3, 2, 6);
   rect(ctx, '#3A2A22', cx - 2, cy, 4, 1); // ash; the flame is animated later
+}
+
+/** A small bed of tulips in a wooden frame. */
+function drawTulips(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  seed: number,
+): void {
+  rect(ctx, p.shadow, x + 1, y + 13, 14, 2);
+  rect(ctx, p.woodDark, x + 1, y + 9, 14, 5);
+  rect(ctx, '#7A4B3A', x + 2, y + 9, 12, 3); // soil
+  for (let i = 0; i < 5; i++) {
+    const fx = x + 2 + i * 3;
+    const color = pick(p.flowers, i + seed);
+    rect(ctx, '#2E9C36', fx + 1, y + 5, 1, 5); // stem
+    rect(ctx, '#46B84A', fx + 2, y + 7, 1, 1); // leaf
+    rect(ctx, color, fx, y + 2 + (i % 2), 3, 3);
+    rect(ctx, shade(color, -0.25), fx + 1, y + 2 + (i % 2), 1, 1); // the tulip notch
+  }
+}
+
+function drawPumpkins(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  const pumpkin = (px: number, py: number, w: number, h: number, color: string) => {
+    oval(ctx, p.shadow, px + w / 2, py + h, w / 2, 1);
+    rect(ctx, color, px + 1, py, w - 2, h);
+    rect(ctx, color, px, py + 1, w, h - 2);
+    rect(ctx, shade(color, -0.2), px + Math.floor(w / 2), py + 1, 1, h - 2);
+    rect(ctx, shade(color, 0.35), px + 1, py + 1, 1, 2);
+    rect(ctx, '#3E7B2F', px + Math.floor(w / 2), py - 2, 1, 2); // stem
+  };
+  pumpkin(x + 1, y + 7, 8, 6, '#FF7A1A');
+  pumpkin(x + 9, y + 9, 6, 5, '#FFC233');
+  rect(ctx, '#3E7B2F', x + 7, y + 6, 3, 1); // curly vine
+}
+
+function drawShells(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  rect(ctx, '#FF9FCF', x + 3, y + 8, 3, 2);
+  rect(ctx, '#FFFFFF', x + 4, y + 8, 1, 1);
+  rect(ctx, '#FFD23F', x + 10, y + 5, 2, 2);
+  rect(ctx, '#B983FF', x + 8, y + 11, 3, 2);
+  rect(ctx, '#FFFFFF', x + 9, y + 11, 1, 1);
+}
+
+function drawLeafPile(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  oval(ctx, p.shadow, x + 8, y + 12, 7, 2);
+  const leaves = ['#FF7A1A', '#E8402F', '#FFC233', '#E2501E'];
+  for (let i = 0; i < 26; i++) {
+    const lx = x + 2 + Math.floor(hashCell(x + i, y, 1) * 12);
+    const ly = y + 6 + Math.floor(hashCell(x, y + i, 2) * 6) - (lx > x + 4 && lx < x + 12 ? 2 : 0);
+    rect(ctx, pick(leaves, i), lx, ly, 2, 1);
+  }
+}
+
+function drawSnowPile(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  oval(ctx, p.snowShade, x + 8, y + 11, 7, 3);
+  oval(ctx, p.snow, x + 7, y + 10, 6, 2);
+  rect(ctx, '#FFFFFF', x + 4, y + 9, 2, 1);
 }
 
 // ---------------------------------------------------------------------------
 // Tall props
 // ---------------------------------------------------------------------------
+
+export function buildSunflowers(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(16, 26);
+  oval(ctx, p.shadow, 8, 24, 6, 1);
+  const flower = (cx: number, top: number) => {
+    rect(ctx, '#2E9C36', cx, top + 4, 1, 24 - top - 4); // stem
+    rect(ctx, '#46B84A', cx + 1, top + 10, 2, 1);
+    rect(ctx, '#46B84A', cx - 2, top + 13, 2, 1);
+    disc(ctx, '#FFC928', cx, top + 2, 3); // petals
+    rect(ctx, '#FFE27A', cx - 2, top, 1, 1);
+    disc(ctx, '#7A4B3A', cx, top + 2, 1); // seeds
+  };
+  flower(4, 6);
+  flower(11, 2);
+  flower(8, 9);
+  return sprite(canvas, 8, 24);
+}
+
+export function buildUmbrella(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(24, 26);
+  const cx = 12;
+  oval(ctx, p.shadow, cx + 2, 23, 9, 2);
+  // striped towel on the sand
+  for (let i = 0; i < 6; i++) rect(ctx, i % 2 ? '#FFFFFF' : '#2EC4B6', 15 + i, 18, 1, 6);
+  rect(ctx, '#FFFFFF', cx, 6, 1, 18); // pole
+  const stripes = ['#FF5A5F', '#FFFFFF', '#FFC928', '#FFFFFF'];
+  for (let y = 0; y <= 7; y++) {
+    const half = Math.round(2 + (y / 7) * 9);
+    for (let x = -half; x <= half; x++)
+      rect(ctx, pick(stripes, Math.floor((x + 12) / 3)), cx + x, y + 1, 1, 1);
+  }
+  rect(ctx, shade('#FF5A5F', -0.3), cx - 11, 8, 23, 1); // scalloped edge
+  rect(ctx, '#FFFFFF', cx, 0, 1, 1);
+  return sprite(canvas, cx, 23);
+}
+
+/** A small fir tree with string lights and a star, for winter gardens. */
+export function buildSapling(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(14, 22);
+  const cx = 7;
+  oval(ctx, p.shadow, cx, 20, 5, 1);
+  rect(ctx, '#B92B24', cx - 3, 17, 7, 4); // pot
+  rect(ctx, '#FF4D6D', cx - 3, 17, 7, 1);
+  for (let y = 3; y <= 16; y++) {
+    const half = Math.max(1, Math.round(((y - 3) / 13) * 6));
+    rect(ctx, p.leaf, cx - half, y, half * 2 + 1, 1);
+    rect(ctx, p.leafDark, cx + 1, y, half, 1);
+    if (y % 4 === 0) rect(ctx, p.snow, cx - half, y, half, 1);
+  }
+  const bulbs: ReadonlyArray<readonly [number, number]> = [
+    [-3, 8],
+    [2, 10],
+    [-1, 13],
+    [4, 15],
+    [-5, 15],
+    [1, 6],
+  ];
+  bulbs.forEach(([dx, dy], i) =>
+    rect(ctx, pick(p.stringLights.length ? p.stringLights : ['#FFD23F'], i), cx + dx, dy, 1, 1),
+  );
+  rect(ctx, '#FFD23F', cx - 1, 1, 3, 3); // star
+  rect(ctx, '#FFF3B0', cx, 0, 1, 5);
+  return sprite(canvas, cx, 20);
+}
 
 export function buildPine(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(24, 34);
@@ -368,17 +512,17 @@ export function buildPine(p: WorldPalette): Sprite {
   return sprite(canvas, cx, 31);
 }
 
-export function buildRoundTree(p: WorldPalette): Sprite {
+export function buildRoundTree(p: WorldPalette, colors: TreeColors): Sprite {
   const { canvas, ctx } = makeCanvas(26, 32);
   const cx = 13;
   oval(ctx, p.shadow, cx, 29, 9, 2);
   rect(ctx, p.trunk, cx - 2, 18, 4, 12);
   rect(ctx, p.trunkDark, cx + 1, 18, 1, 12);
   rect(ctx, p.trunk, cx - 4, 22, 2, 1);
-  disc(ctx, p.roundLeafDark, cx, 12, 11);
-  disc(ctx, p.roundLeaf, cx - 1, 11, 10);
-  disc(ctx, p.roundLeafLight, cx - 4, 7, 4);
-  disc(ctx, p.roundLeaf, cx - 2, 9, 3);
+  disc(ctx, colors.dark, cx, 12, 11);
+  disc(ctx, colors.leaf, cx - 1, 11, 10);
+  disc(ctx, colors.light, cx - 4, 7, 4);
+  disc(ctx, colors.leaf, cx - 2, 9, 3);
   // small clusters of shadow for texture
   for (const [dx, dy] of [
     [4, 3],
@@ -388,7 +532,23 @@ export function buildRoundTree(p: WorldPalette): Sprite {
     [-3, 15],
     [7, 13],
   ] as const) {
-    rect(ctx, p.roundLeafDark, cx + dx, 11 + dy - 6, 2, 1);
+    rect(ctx, colors.dark, cx + dx, 11 + dy - 6, 2, 1);
+  }
+  if (colors.dots) {
+    // blossoms or fruit
+    for (const [dx, dy] of [
+      [-5, 4],
+      [3, 2],
+      [6, 9],
+      [-2, 12],
+      [-7, 11],
+      [1, 7],
+      [5, 15],
+      [-4, 17],
+    ] as const) {
+      rect(ctx, colors.dots, cx + dx, dy, 2, 2);
+      rect(ctx, shade(colors.dots, -0.25), cx + dx + 1, dy + 1, 1, 1);
+    }
   }
   return sprite(canvas, cx, 29);
 }
@@ -401,8 +561,8 @@ export function buildLamp(p: WorldPalette): Sprite {
   rect(ctx, p.metalLight, 3, 9, 1, 15);
   rect(ctx, p.metal, 1, 8, 7, 1);
   rect(ctx, p.metal, 1, 1, 7, 7);
-  rect(ctx, '#E9DFC2', 2, 2, 5, 5); // glass; it glows at night in a later step
-  rect(ctx, '#FFF6DC', 2, 2, 2, 2);
+  rect(ctx, '#FFE9A8', 2, 2, 5, 5); // glass; it glows at night in a later step
+  rect(ctx, '#FFFBEA', 2, 2, 2, 2);
   rect(ctx, p.metal, 2, 0, 5, 1);
   rect(ctx, p.metal, 4, 2, 1, 5);
   if (p.snowy) rect(ctx, p.snow, 1, 0, 7, 1);
@@ -418,9 +578,11 @@ export function buildSnowman(p: WorldPalette): Sprite {
   disc(ctx, p.snow, 7, 5, 3);
   rect(ctx, p.ink, 6, 5);
   rect(ctx, p.ink, 9, 5);
-  rect(ctx, '#E0893A', 8, 6, 3, 1); // carrot nose
-  rect(ctx, '#7A4E6D', 3, 9, 10, 2); // plum scarf
-  rect(ctx, '#7A4E6D', 10, 11, 2, 3);
+  rect(ctx, '#FF7A1A', 8, 6, 3, 1); // carrot nose
+  rect(ctx, '#FF4D6D', 3, 9, 10, 2); // bright scarf
+  rect(ctx, '#FF4D6D', 10, 11, 2, 3);
+  rect(ctx, '#FFD23F', 4, 9, 2, 2);
+  rect(ctx, '#FFD23F', 8, 9, 2, 2);
   rect(ctx, p.ink, 8, 13);
   rect(ctx, p.ink, 8, 16);
   rect(ctx, p.trunk, 0, 11, 3, 1);
@@ -433,8 +595,8 @@ export function buildSnowman(p: WorldPalette): Sprite {
 export function buildLighthouse(p: WorldPalette): Sprite {
   const { canvas, ctx } = makeCanvas(48, 100);
   const cx = 24;
-  const red = '#A8473F';
-  const white = '#EEF0E6';
+  const red = '#F2453D';
+  const white = '#FFFFFF';
   // rocky base
   oval(ctx, p.stoneDark, cx, 93, 22, 6);
   oval(ctx, pick(p.stone, 0), cx - 1, 91, 20, 5);
@@ -451,9 +613,9 @@ export function buildLighthouse(p: WorldPalette): Sprite {
     const half = Math.round(7 + t * 4);
     const band = Math.floor((y - 22) / 11) % 2 === 0;
     rect(ctx, band ? white : red, cx - half, y, half * 2, 1);
-    rect(ctx, band ? '#C9CDC3' : '#86362F', cx + half - 3, y, 3, 1);
+    rect(ctx, band ? '#D8E0EA' : '#B92B24', cx + half - 3, y, 3, 1);
   }
-  rect(ctx, p.door, cx - 3, 78, 6, 10);
+  rect(ctx, p.woodDark, cx - 3, 78, 6, 10);
   rect(ctx, p.glass, cx - 2, 44, 4, 5);
   rect(ctx, p.glass, cx - 2, 62, 4, 5);
   // gallery and lantern room
@@ -461,7 +623,7 @@ export function buildLighthouse(p: WorldPalette): Sprite {
   rect(ctx, p.metal, cx - 11, 16, 1, 4);
   rect(ctx, p.metal, cx + 10, 16, 1, 4);
   rect(ctx, p.metal, cx - 6, 9, 12, 11);
-  rect(ctx, '#F6E7B5', cx - 5, 10, 10, 9);
+  rect(ctx, '#FFE9A8', cx - 5, 10, 10, 9);
   rect(ctx, p.metal, cx - 1, 10, 2, 9);
   for (let y = 2; y <= 9; y++) {
     const half = Math.round(((y - 2) / 7) * 7);
@@ -529,9 +691,11 @@ export function buildHouse(b: BuildingDef, p: WorldPalette): HouseArt {
   const dx = left + W / 2 - doorW / 2;
   const dy = bottom - doorH - 1;
   rect(ctx, p.timber, dx - 1, dy - 1, doorW + 2, doorH + 1);
-  rect(ctx, p.door, dx, dy, doorW, doorH);
-  rect(ctx, p.doorDark, dx + 3, dy, 1, doorH);
-  rect(ctx, p.doorDark, dx + 6, dy, 1, doorH);
+  const doorDark = shade(b.doorColor, -0.25);
+  rect(ctx, b.doorColor, dx, dy, doorW, doorH);
+  rect(ctx, doorDark, dx + 3, dy, 1, doorH);
+  rect(ctx, doorDark, dx + 6, dy, 1, doorH);
+  rect(ctx, shade(b.doorColor, 0.3), dx + 1, dy + 1, 1, doorH - 2);
   rect(ctx, p.timber, dx, dy, 1, 1);
   rect(ctx, p.timber, dx + doorW - 1, dy, 1, 1);
   rect(ctx, p.lamplight, dx + 8, dy + 8);
@@ -551,7 +715,7 @@ export function buildHouse(b: BuildingDef, p: WorldPalette): HouseArt {
       windows.push({ x: wx + 1, y: winY + 1, w: winW - 2, h: winH - 2 });
       if (p.snowy) rect(ctx, p.snow, wx - 1, winY + winH, winW + 2, 1);
       else if (p.flowers.length && b.style !== 'tower') {
-        rect(ctx, p.door, wx - 1, winY + winH, winW + 2, 2);
+        rect(ctx, b.doorColor, wx - 1, winY + winH, winW + 2, 2);
         for (let f = 0; f < 4; f++) rect(ctx, pick(p.flowers, f), wx + 1 + f * 2, winY + winH - 1);
       }
     }
@@ -563,11 +727,35 @@ export function buildHouse(b: BuildingDef, p: WorldPalette): HouseArt {
   rect(ctx, b.roof, dx + doorW + 3, dy + 1, 6, 5);
   rect(ctx, p.lamplight, dx + doorW + 5, dy + 3, 2, 1);
 
+  if (p.stringLights.length) drawStringLights(ctx, p, left - 1, right + 1, wallTop + 1, b.col);
+
   return {
     sprite: sprite(canvas, over, extraTop), // anchor = top-left corner of the footprint
     windows,
     chimney,
   };
+}
+
+/** A sagging wire with coloured bulbs, hung under the edge of the roof. */
+function drawStringLights(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x0: number,
+  x1: number,
+  y: number,
+  seed: number,
+): void {
+  const span = 16; // distance between hooks
+  for (let x = x0; x <= x1; x++) {
+    const t = ((x - x0) % span) / span;
+    const sag = Math.round(Math.sin(t * Math.PI) * 3);
+    rect(ctx, p.metal, x, y + sag, 1, 1);
+    if ((x - x0) % 4 === 2) {
+      const bulb = pick(p.stringLights, Math.floor((x - x0) / 4) + seed);
+      rect(ctx, bulb, x - 1, y + sag + 1, 2, 2);
+      rect(ctx, shade(bulb, 0.6), x - 1, y + sag + 1, 1, 1);
+    }
+  }
 }
 
 function drawWindow(

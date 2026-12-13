@@ -1,24 +1,56 @@
 /**
- * World colors for every season. UI colors live in styles/tokens.css;
+ * World colours for every season. UI colours live in styles/tokens.css;
  * these are only used to draw the canvas world.
+ *
+ * Idea: bright, cheerful "dopamine" colours, but each season has ONE hero colour
+ * (spring pink, summer turquoise, autumn orange, winter string lights)
+ * and calmer ground colours, so the village stays readable.
  */
-
 import type { Season } from './types.js';
 
+/** Leaf colours for one kind of round tree. */
+export interface TreeColors {
+  leaf: string;
+  dark: string;
+  light: string;
+  /** Small dots on the crown: blossoms or fruit. Null for none. */
+  dots: string | null;
+}
+
 export interface WorldPalette {
+  season: Season;
   snowy: boolean;
   ink: string;
   shadow: string;
+
+  grass: string;
+  grassDetail: readonly string[];
+  flowers: readonly string[];
+
   pathGap: string;
   stone: readonly string[];
   stoneLight: string;
   stoneDark: string;
   plaza: readonly string[];
+
+  sand: string;
+  sandDetail: string;
+  sandWet: string;
+  water: string;
+  waterLight: string;
+  waterDark: string;
+  foam: string;
+
   trunk: string;
   trunkDark: string;
+  leaf: string;
+  leafDark: string;
+  leafLight: string;
+  roundTrees: readonly TreeColors[];
+
   timber: string;
-  door: string;
-  doorDark: string;
+  wood: string;
+  woodDark: string;
   glass: string;
   glassLight: string;
   metal: string;
@@ -26,126 +58,166 @@ export interface WorldPalette {
   lamplight: string;
   foundation: string;
   foundationDark: string;
-  water: string;
-  waterLight: string;
-  waterDark: string;
-  foam: string;
-  sand: string;
-  sandDetail: string;
-  sandWet: string;
-  grass: string;
-  grassDetail: readonly string[];
-  leaf: string;
-  leafDark: string;
-  leafLight: string;
-  roundLeaf: string;
-  roundLeafDark: string;
-  roundLeafLight: string;
+
   snow: string;
   snowShade: string;
-  flowers: readonly string[];
+  /** Bulb colours for string lights on roofs. Empty = no lights this season. */
+  stringLights: readonly string[];
 }
 
+/** Colours that do not change with the seasons. */
 const shared = {
-  snow: '#F4F8F9',
-  snowShade: '#C9D7DE',
-  ink: '#23334F',
-  shadow: 'rgba(35, 51, 79, 0.28)',
-  pathGap: '#6F6A60',
-  stone: ['#A9A496', '#B4AE9F', '#9E998C'],
-  stoneLight: '#C9C4B6',
-  stoneDark: '#7C776C',
-  plaza: ['#BDB6A6', '#C6C0B1', '#B2AB9B'],
-  trunk: '#5E4636',
-  trunkDark: '#47342A',
-  timber: '#5A4334',
-  door: '#6B4A35',
-  doorDark: '#523829',
-  glass: '#9DB7C9',
-  glassLight: '#C4D6E2',
-  metal: '#2E3A46',
-  metalLight: '#4A5A68',
-  lamplight: '#F2B84B',
-  foundation: '#8C877C',
-  foundationDark: '#6C685F',
-  waterDark: '#3C5C78',
-  sandWet: '#B9B09A',
+  ink: '#1D2B4F',
+  shadow: 'rgba(29, 43, 79, 0.26)',
+  trunk: '#7A4B3A',
+  trunkDark: '#5A3528',
+  timber: '#6A4030',
+  wood: '#B8743F',
+  woodDark: '#86502B',
+  metal: '#2A3550',
+  metalLight: '#46557A',
+  lamplight: '#FFC933',
+  snow: '#F7FBFF',
+  snowShade: '#BFD6F2',
+  stringLights: [] as readonly string[],
+};
+
+const spring: WorldPalette = {
+  ...shared,
+  season: 'spring',
+  snowy: false,
+  grass: '#7FD858',
+  grassDetail: ['#68C447', '#A2EC7A', '#58B33E'],
+  flowers: ['#FF4F6D', '#FFD23F', '#B36BFF', '#FF8FC7', '#FFFFFF'],
+  pathGap: '#B49E86',
+  stone: ['#EDE0CF', '#E2D2BE', '#F4EADC'],
+  stoneLight: '#FFF8EE',
+  stoneDark: '#C2AB90',
+  plaza: ['#FFD9E6', '#F7CBDA', '#FFE6EE'],
+  sand: '#FBE6B4',
+  sandDetail: '#EBCD8C',
+  sandWet: '#E2C68E',
+  water: '#36B5F0',
+  waterLight: '#A5E8FF',
+  waterDark: '#1D8ED2',
+  foam: '#FFFFFF',
+  leaf: '#2FA866',
+  leafDark: '#1F8050',
+  leafLight: '#5CD38A',
+  roundTrees: [
+    { leaf: '#FF9FCF', dark: '#F06FAE', light: '#FFD6EC', dots: '#FFFFFF' }, // cherry blossom
+    { leaf: '#FFFFFF', dark: '#F7CFE4', light: '#FFFFFF', dots: '#FF8FC7' }, // white blossom
+    { leaf: '#5CCB5F', dark: '#3AA34B', light: '#93E67F', dots: null },
+  ],
+  glass: '#8FD8FF',
+  glassLight: '#E3F7FF',
+  foundation: '#C9B8A6',
+  foundationDark: '#9E8B76',
+};
+
+const summer: WorldPalette = {
+  ...shared,
+  season: 'summer',
+  snowy: false,
+  grass: '#4CCB4A',
+  grassDetail: ['#38B43C', '#78E26A', '#2E9C36'],
+  flowers: ['#FFC928', '#FF4D4D', '#FFFFFF', '#4D8BFF'],
+  pathGap: '#A89A86',
+  stone: ['#E3DDD1', '#D6CEBF', '#EDE8DF'],
+  stoneLight: '#FFFFFF',
+  stoneDark: '#B3A792',
+  plaza: ['#FFE9B0', '#FADD98', '#FFF1C9'],
+  sand: '#FFE08A',
+  sandDetail: '#F0C762',
+  sandWet: '#E3BC6A',
+  water: '#14B8D9',
+  waterLight: '#9BF3FF',
+  waterDark: '#0A8BBE',
+  foam: '#FFFFFF',
+  leaf: '#1E9B57',
+  leafDark: '#127443',
+  leafLight: '#3FC274',
+  roundTrees: [
+    { leaf: '#3FBF4F', dark: '#2A9A3F', light: '#7BE06A', dots: '#FF3B3B' }, // apple tree
+    { leaf: '#36B04A', dark: '#228A38', light: '#6FD763', dots: '#FFA51F' }, // orange tree
+    { leaf: '#2FA548', dark: '#1D8138', light: '#62CC5E', dots: null },
+  ],
+  glass: '#7FDBFF',
+  glassLight: '#E0F9FF',
+  foundation: '#C2B6A3',
+  foundationDark: '#968A76',
+};
+
+const autumn: WorldPalette = {
+  ...shared,
+  season: 'autumn',
+  snowy: false,
+  grass: '#A8CC46',
+  grassDetail: ['#8FB53A', '#FF8A2A', '#C9E066', '#E8402F'], // with fallen leaves
+  flowers: ['#FF6B1A', '#E8402F', '#FFC233', '#8A3FD1'],
+  pathGap: '#A98D6E',
+  stone: ['#E6CDAB', '#DABD97', '#F0DCC0'],
+  stoneLight: '#FFF1DC',
+  stoneDark: '#B6936B',
+  plaza: ['#FFD3A8', '#F7C48F', '#FFE0BF'],
+  sand: '#F2D39A',
+  sandDetail: '#DDB673',
+  sandWet: '#CFA868',
+  water: '#2E9BD6',
+  waterLight: '#93D9FA',
+  waterDark: '#1D76AE',
+  foam: '#F2FAFF',
+  leaf: '#1F8A62',
+  leafDark: '#146647',
+  leafLight: '#38AD7E',
+  roundTrees: [
+    { leaf: '#FF7A1A', dark: '#E2501E', light: '#FFB23F', dots: null },
+    { leaf: '#E8402F', dark: '#B92B24', light: '#FF7A55', dots: null },
+    { leaf: '#FFC233', dark: '#E8961C', light: '#FFE07A', dots: null },
+  ],
+  glass: '#FFD98A', // warm light inside, autumn afternoons get dark early
+  glassLight: '#FFF3CF',
+  foundation: '#C4A98B',
+  foundationDark: '#987D60',
+};
+
+const winter: WorldPalette = {
+  ...shared,
+  season: 'winter',
+  snowy: true,
+  grass: '#F3F8FF',
+  grassDetail: ['#DCE8F7', '#FFFFFF', '#C7DAF0'],
+  flowers: [],
+  pathGap: '#8794AA',
+  stone: ['#C3CCDB', '#B6C1D3', '#D0D8E4'],
+  stoneLight: '#EEF3FA',
+  stoneDark: '#8F9BB2',
+  plaza: ['#D9E1F2', '#CBD5EA', '#E6ECF8'],
+  sand: '#E7EEF8',
+  sandDetail: '#C9D6E8',
+  sandWet: '#BFD0E6',
+  water: '#3FA7E0',
+  waterLight: '#BDEBFF',
+  waterDark: '#2A7FC0',
+  foam: '#FFFFFF',
+  leaf: '#14946E',
+  leafDark: '#0E6E54',
+  leafLight: '#32B88A',
+  roundTrees: [
+    { leaf: '#FFFFFF', dark: '#C9DCF3', light: '#FFFFFF', dots: null },
+    { leaf: '#EAF3FF', dark: '#B5CDEB', light: '#FFFFFF', dots: '#FF4D6D' }, // winter berries
+    { leaf: '#FFFFFF', dark: '#D3E2F5', light: '#FFFFFF', dots: null },
+  ],
+  glass: '#FFD36B', // windows glow warmly all winter
+  glassLight: '#FFF0C2',
+  foundation: '#B4BDCC',
+  foundationDark: '#8590A6',
+  stringLights: ['#FF4D6D', '#FFD23F', '#3DDC97', '#4CC9F0', '#B983FF'],
 };
 
 export const WORLD_PALETTES: Readonly<Record<Season, WorldPalette>> = Object.freeze({
-  winter: {
-    ...shared,
-    snowy: true,
-    grass: '#DCE5E8',
-    grassDetail: ['#C8D5DB', '#EEF3F5', '#B4C6C9'],
-    pathGap: '#7E7A71',
-    sand: '#D3CEC2',
-    sandDetail: '#BDB6A6',
-    water: '#4D7090',
-    waterLight: '#7FA3BC',
-    foam: '#E9F0F2',
-    leaf: '#3E6B57',
-    leafDark: '#2C4F42',
-    leafLight: '#5A8A70',
-    roundLeaf: '#E4ECEF',
-    roundLeafDark: '#BACAD2',
-    roundLeafLight: '#FFFFFF',
-    snow: '#F4F8F9',
-    snowShade: '#C9D7DE',
-    flowers: [],
-  },
-  spring: {
-    ...shared,
-    snowy: false,
-    grass: '#8DB37A',
-    grassDetail: ['#7AA36A', '#A5C98E', '#6E9660'],
-    sand: '#DCCFA8',
-    sandDetail: '#C8B98E',
-    water: '#4F86A6',
-    waterLight: '#86B6CF',
-    foam: '#E7F1F2',
-    leaf: '#4F8A5B',
-    leafDark: '#386B47',
-    leafLight: '#73AA72',
-    roundLeaf: '#E7B7C8',
-    roundLeafDark: '#C98FA6',
-    roundLeafLight: '#F6D9E3',
-    flowers: ['#F2B84B', '#E9A6C1', '#FFFFFF', '#B8A6E6'],
-  },
-  summer: {
-    ...shared,
-    snowy: false,
-    grass: '#78A65C',
-    grassDetail: ['#66934D', '#8FBA6C', '#5A8544'],
-    sand: '#E0D0A0',
-    sandDetail: '#CCB984',
-    water: '#3F84A8',
-    waterLight: '#7DB9D6',
-    foam: '#E8F3F4',
-    leaf: '#3F7A4A',
-    leafDark: '#2C5C38',
-    leafLight: '#5E9A5C',
-    roundLeaf: '#4F8C4C',
-    roundLeafDark: '#386B39',
-    roundLeafLight: '#72A963',
-    flowers: ['#F2B84B', '#E35D5D', '#FFFFFF', '#7FA6E0'],
-  },
-  autumn: {
-    ...shared,
-    snowy: false,
-    grass: '#A2A464',
-    grassDetail: ['#8F9256', '#B6B474', '#C59A4E'],
-    sand: '#D8C79C',
-    sandDetail: '#C1AE82',
-    water: '#4A7891',
-    waterLight: '#80A9BE',
-    foam: '#E6EEEF',
-    leaf: '#46705A',
-    leafDark: '#324F41',
-    leafLight: '#5F8A6C',
-    roundLeaf: '#D0803A',
-    roundLeafDark: '#A85B2C',
-    roundLeafLight: '#E8A84E',
-    flowers: ['#C9763A', '#E0A43A', '#8A5A3B'],
-  },
+  spring,
+  summer,
+  autumn,
+  winter,
 });
