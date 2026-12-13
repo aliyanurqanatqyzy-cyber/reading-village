@@ -18,6 +18,8 @@ import { createGameStore } from './core/game-store.js';
 import { createBook } from './core/rules/books.js';
 import { newAchievements } from './core/rules/achievements.js';
 import { npcAlert } from './core/rules/quests.js';
+import { SPECIALS, isSpecialUsed, specialPeriod, type SpecialId } from './core/rules/specials.js';
+import { quoteOfTheDay } from './ui/panels/places.js';
 import { levelFromXp } from './core/rules/xp.js';
 import { createGame } from './game/engine.js';
 import { ZONES } from './game/map.js';
@@ -115,7 +117,57 @@ async function start() {
     },
     onTalk: (npc) => void villagers.talkTo(npc),
     onQuestLog: () => questLog.open(),
+    onSpecial: (what) => void useSpecial(what),
   });
+
+  /** The wishing fountain (once a day) and the secret chest (once ever). */
+  async function useSpecial(what: SpecialId) {
+    const now = new Date();
+    const special = SPECIALS[what];
+    if (isSpecialUsed(what, store.getState(), now)) {
+      await dialogue.say([
+        what === 'fountain'
+          ? {
+              speaker: 'Wishing fountain',
+              text: 'The water is calm. You already made a wish today. Come back tomorrow!',
+            }
+          : { speaker: 'Old chest', text: 'Only a few rose petals are left inside.' },
+      ]);
+      return;
+    }
+    const lines =
+      what === 'fountain'
+        ? (() => {
+            const quote = quoteOfTheDay(now);
+            return [
+              {
+                speaker: 'Wishing fountain',
+                text: 'You make a wish. The water sparkles and whispers…',
+              },
+              {
+                speaker: 'Wishing fountain',
+                text: quote?.text ?? '',
+                ...(quote?.source ? { source: quote.source } : {}),
+              },
+            ];
+          })()
+        : [
+            {
+              speaker: 'Old chest',
+              text: 'The lid creaks open. Inside: a golden bookmark, a pressed rose and a heap of coins!',
+            },
+          ];
+    await dialogue.say(lines);
+    store.dispatch({
+      type: 'quests/claimed',
+      id: special.id,
+      period: specialPeriod(what, now),
+      claimedAt: now.toISOString(),
+      xp: special.xp,
+      coins: special.coins,
+    });
+    toaster.show(`+${special.xp} XP${special.coins ? `, +${special.coins} coins` : ''}`, 'success');
+  }
 
   // Development only, with ?debug: lets automated tests move around quickly
   if (import.meta.env.DEV && debug) Object.assign(window, { __readingVillage: { game, store } });

@@ -1,6 +1,6 @@
 import type { Appearance } from '../core/types.js';
 
-export type NpcId = 'olive' | 'wren' | 'barnaby' | 'pip';
+export type NpcId = 'olive' | 'wren' | 'barnaby' | 'pip' | 'mabel' | 'rowan' | 'tilly';
 
 /** A line someone says. Quotes always name their source. */
 export interface Line {
@@ -113,6 +113,69 @@ export const NPCS: Readonly<Record<NpcId, NpcDef>> = {
       { text: 'I read by the fire every evening. The lake listens, I think.' },
       QUOTES.willows,
       QUOTES.littleWomen,
+    ],
+  },
+  mabel: {
+    id: 'mabel',
+    name: 'Mabel the Bookseller',
+    kind: 'person',
+    appearance: {
+      style: 'braid',
+      hair: '#C9D2DE',
+      skin: '#B97E55',
+      coat: '#6C5CE7',
+      scarf: '#FFC933',
+    },
+    route: [
+      [83, 24],
+      [88, 24],
+    ],
+    chatter: [
+      { text: 'Every book on my shelf is free to read. The best kind of shop, really.' },
+      QUOTES.waldenWealth,
+      QUOTES.austen,
+    ],
+  },
+  rowan: {
+    id: 'rowan',
+    name: 'Rowan the Storyteller',
+    kind: 'person',
+    appearance: {
+      style: 'short',
+      hair: '#2B2330',
+      skin: '#5E3A28',
+      coat: '#7BC74D',
+      scarf: '#FF8A3D',
+    },
+    route: [
+      [36, 6],
+      [40, 6],
+    ],
+    chatter: [
+      { text: 'Pull up a log. The fire is warm and the story is long.' },
+      QUOTES.willows,
+      QUOTES.alice,
+    ],
+  },
+  tilly: {
+    id: 'tilly',
+    name: 'Tilly the Conductor',
+    kind: 'person',
+    appearance: {
+      style: 'beanie',
+      hair: '#E8C15A',
+      skin: '#FBE0C8',
+      coat: '#F2453D',
+      scarf: '#2A3550',
+    },
+    route: [
+      [10, 27],
+      [10, 32],
+    ],
+    chatter: [
+      { text: 'All aboard for the book worlds! Tickets are pages, of course.' },
+      QUOTES.garden,
+      QUOTES.anne,
     ],
   },
   pip: {

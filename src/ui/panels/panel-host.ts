@@ -8,6 +8,7 @@ import type { Toaster } from '../toast.js';
 
 /** Everything a panel needs to read and change the game. */
 export interface PanelContext {
+  getState(): GameState;
   dispatch(action: Action): void;
   /** Re-renders the panel, for changes that live only in the panel (search text, open forms). */
   refresh(): void;
@@ -78,6 +79,7 @@ export function createPanelHost({
   modal.body.append(stamp, content, backButton);
 
   const ctx: PanelContext = {
+    getState: () => store.getState(),
     dispatch: (action) => store.dispatch(action),
     refresh: () => render(),
     toaster,

@@ -47,7 +47,15 @@ export interface Zone {
 }
 
 export type BuildingId =
-  'cabin' | 'library' | 'bookshelf' | 'clock-tower' | 'observatory' | 'post-office';
+  | 'cabin'
+  | 'library'
+  | 'bookshelf'
+  | 'clock-tower'
+  | 'observatory'
+  | 'post-office'
+  | 'bookshop'
+  | 'cafe'
+  | 'station';
 export type BuildingStyle = 'gable' | 'tower' | 'dome';
 
 export interface BuildingDef {
@@ -106,14 +114,30 @@ export type MapProp =
         | 'well'
         | 'stall'
         | 'bush'
-        | 'mailbox';
+        | 'mailbox'
+        | 'tent'
+        | 'train'
+        | 'fountain'
+        | 'cafeTable'
+        | 'telescopeStand'
+        | 'roseArch'
+        | 'chest';
       x: number;
       y: number;
     };
 
 export interface LowProp {
   kind:
-    'bench' | 'campfire' | 'tulips' | 'pumpkins' | 'shells' | 'leafPile' | 'snowPile' | 'crates';
+    | 'bench'
+    | 'campfire'
+    | 'tulips'
+    | 'pumpkins'
+    | 'shells'
+    | 'leafPile'
+    | 'snowPile'
+    | 'crates'
+    | 'log'
+    | 'deck';
   col: number;
   row: number;
 }
@@ -132,6 +156,8 @@ export interface VillageMap {
   props: MapProp[];
   lowProps: LowProp[];
   rects: Rect[];
+  /** Things to use that are not buildings or villagers, in world pixels (feet position in front). */
+  spots: { fountain: Point; lookout: Point; chest: Point };
   spawn: Point;
   tileAt(col: number, row: number): number;
   zoneAt(col: number, row: number): Zone;
@@ -229,6 +255,42 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     roof: '#F2453D',
     wall: '#FFF4E8',
     doorColor: '#2E6BE6',
+  },
+  {
+    id: 'bookshop',
+    name: 'Bookshop',
+    col: 80,
+    row: 16,
+    w: 8,
+    h: 6,
+    style: 'gable',
+    roof: '#18B892',
+    wall: '#FFF4E8',
+    doorColor: '#F2453D',
+  },
+  {
+    id: 'cafe',
+    name: 'Café',
+    col: 88,
+    row: 17,
+    w: 6,
+    h: 5,
+    style: 'gable',
+    roof: '#E84A8A',
+    wall: '#FFF1DC',
+    doorColor: '#2E6BE6',
+  },
+  {
+    id: 'station',
+    name: 'Train Station',
+    col: 8,
+    row: 18,
+    w: 6,
+    h: 5,
+    style: 'gable',
+    roof: '#2A3550',
+    wall: '#EFE8DC',
+    doorColor: '#FFC933',
   },
 ]);
 
@@ -371,6 +433,13 @@ const GARDEN_SPOTS: readonly Tile[] = [
   [64, 18],
   [56, 54],
   [61, 54], // lakeside buildings
+  [80, 52],
+  [91, 52],
+  [82, 22],
+  [93, 22], // park and market
+  [10, 55],
+  [4, 55],
+  [9, 58], // secret garden
 ];
 
 const BEACH_SPOTS: readonly Tile[] = [
@@ -401,6 +470,43 @@ const VILLAGE_TREES: readonly Tile[] = [
 ];
 
 const CAMPFIRE_TILE: Tile = [30, 57];
+
+/** Props in the zones that open at level 3 and higher. `solid` is the blocked box size in px. */
+const ZONE_PROPS: ReadonlyArray<{
+  kind: Extract<MapProp['kind'], string>;
+  tile: Tile;
+  solid: readonly [w: number, h: number];
+}> = [
+  // Market Street: café tables on the square
+  { kind: 'cafeTable', tile: [86, 25], solid: [12, 5] },
+  { kind: 'cafeTable', tile: [89, 25], solid: [12, 5] },
+  { kind: 'cafeTable', tile: [86, 29], solid: [12, 5] },
+  { kind: 'cafeTable', tile: [89, 29], solid: [12, 5] },
+  // Park: the wishing fountain stands in the pond
+  { kind: 'fountain', tile: [86, 51], solid: [0, 0] },
+  // Forest Camp
+  { kind: 'tent', tile: [31, 3], solid: [28, 8] },
+  { kind: 'tent', tile: [46, 3], solid: [28, 8] },
+  // Hill Lookout
+  { kind: 'telescopeStand', tile: [66, 2], solid: [8, 4] },
+  // Train Station: a small train waiting on the rails
+  { kind: 'train', tile: [6, 33], solid: [30, 124] },
+  // Secret Garden
+  { kind: 'roseArch', tile: [8, 52], solid: [0, 0] },
+  { kind: 'chest', tile: [3, 58], solid: [14, 6] },
+];
+
+const ZONE_LOW_PROPS: readonly LowProp[] = [
+  { kind: 'campfire', col: 35, row: 5 },
+  { kind: 'log', col: 33, row: 5 },
+  { kind: 'log', col: 37, row: 5 },
+  { kind: 'deck', col: 64, row: 2 },
+  { kind: 'bench', col: 68, row: 4 },
+  { kind: 'bench', col: 81, row: 47 },
+  { kind: 'bench', col: 90, row: 47 },
+  { kind: 'bench', col: 12, row: 27 },
+  { kind: 'bench', col: 12, row: 31 },
+];
 const SNOWMAN_TILE: Tile = [36, 51];
 const STALL: TileRect = rect(52, 38, 55, 39);
 const LIGHTHOUSE: TileRect = rect(66, 56, 68, 57);
@@ -585,6 +691,26 @@ export function createVillageMap({
     claim(...tile);
   }
 
+  for (const { kind, tile, solid } of ZONE_PROPS) {
+    const { x, y } = anchorOf(...tile);
+    props.push({ kind, x, y } as MapProp);
+    if (solid[0] > 0)
+      rects.push({ x: x - solid[0] / 2, y: y - solid[1], w: solid[0], h: solid[1] });
+    claim(...tile);
+  }
+  for (const low of ZONE_LOW_PROPS) {
+    lowProps.push(low);
+    claim(low.col, low.row);
+    if (low.kind === 'bench')
+      rects.push({ x: low.col * TILE + 1, y: low.row * TILE + 6, w: 14, h: 7 });
+    if (low.kind === 'campfire')
+      rects.push({ x: low.col * TILE + 2, y: low.row * TILE + 4, w: 12, h: 10 });
+    if (low.kind === 'log')
+      rects.push({ x: low.col * TILE + 1, y: low.row * TILE + 8, w: 14, h: 5 });
+  }
+  fill(occupied, 1, 64, 1, 70, 5); // keep the lookout clear of trees
+  fill(occupied, 1, 0, 51, 15, 59); // the secret garden is planted by hand
+
   // Market stall and crates next to it
   fillRect(blocked, 1, STALL);
   fillRect(occupied, 1, STALL);
@@ -706,6 +832,11 @@ export function createVillageMap({
     props,
     lowProps,
     rects,
+    spots: {
+      fountain: { x: 86 * TILE, y: 52 * TILE + 8 },
+      lookout: { x: 66 * TILE + 8, y: 3 * TILE + 10 },
+      chest: { x: 3 * TILE + 8, y: 59 * TILE + 4 },
+    },
     spawn: { x: cabin.door.x, y: cabin.door.y + TILE * 1.5 },
     tileAt,
     zoneAt: (c, r) => ZONES[inside(c, r) ? (zoneOf[index(c, r)] ?? 0) : 0] ?? (ZONES[0] as Zone),

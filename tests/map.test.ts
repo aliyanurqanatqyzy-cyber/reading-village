@@ -91,6 +91,15 @@ describe.each(SEASONS)('world map in %s', (season) => {
     }
   });
 
+  it('can reach the fountain, the lookout and the chest at level 8, but not at level 1', () => {
+    const late = reachableFrom(worldAt(map, 8), map.spawn);
+    const early = reachableFrom(worldAt(map, 1), map.spawn);
+    for (const [name, spot] of Object.entries(map.spots)) {
+      expect(late(spot.x, spot.y), name).toBe(true);
+      expect(early(spot.x, spot.y), name).toBe(false);
+    }
+  });
+
   it('has exactly 24 lamp posts, 8 of them in the village square', () => {
     const lamps = map.props.filter((p) => p.kind === 'lamp');
     expect(lamps).toHaveLength(24);

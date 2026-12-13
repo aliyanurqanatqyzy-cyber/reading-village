@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS, type AchievementId } from '../../content/achievements.js';
 import { DEMO_PREFINISHED } from '../../content/demo-books.js';
 import { BUILDINGS } from '../../game/map.js';
+import { SPECIALS } from './specials.js';
 import type { GameState } from '../types.js';
 import { ownReading } from './quests.js';
 import { currentStreak } from './streak.js';
@@ -28,6 +29,7 @@ export function earnedAchievements(state: GameState, now: Date): AchievementId[]
     explorer: visitedAll,
     'level-5': state.progress.level >= 5,
     'first-purchase': state.inventory.owned.length >= 1,
+    'secret-gardener': state.quests.claimed.some((c) => c.id === SPECIALS.chest.id),
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => checks[id]);
 }

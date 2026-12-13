@@ -3,6 +3,13 @@ import { isBarrierOpen, zoneById, type MapProp, type VillageMap } from './map.js
 import type { WorldPalette } from './palette.js';
 import {
   buildBarrier,
+  buildCafeTable,
+  buildChest,
+  buildFountain,
+  buildRoseArch,
+  buildTelescopeStand,
+  buildTent,
+  buildTrain,
   buildBush,
   buildLevelSign,
   buildMailbox,
@@ -58,6 +65,13 @@ export function createWorldArt(map: VillageMap, palette: WorldPalette): WorldArt
     stall: buildStall(palette),
     bush: buildBush(palette),
     mailbox: buildMailbox(palette),
+    tent: buildTent(palette),
+    train: buildTrain(palette),
+    fountain: buildFountain(palette),
+    cafeTable: buildCafeTable(palette),
+    telescopeStand: buildTelescopeStand(palette),
+    roseArch: buildRoseArch(palette),
+    chest: buildChest(palette),
   };
 
   const spriteFor = (prop: MapProp): Sprite => {

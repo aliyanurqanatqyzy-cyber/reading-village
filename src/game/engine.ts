@@ -90,6 +90,8 @@ export interface GameOptions {
   onTalk?: (npc: NpcId) => void;
   /** The player pressed J. */
   onQuestLog?: () => void;
+  /** The player used the wishing fountain or the secret chest. */
+  onSpecial?: (what: 'fountain' | 'chest') => void;
 }
 
 export interface Game {
@@ -150,7 +152,26 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
               ? `This way to ${zone.name}`
               : `${zone.name} opens at level ${zone.level}`,
         };
-      }), // The market stall on the square
+      }), // Places in the outer zones
+      {
+        ...map.spots.fountain,
+        radius: 24,
+        hint: () => 'Press E to make a wish',
+        use: () => options.onSpecial?.('fountain'),
+      },
+      {
+        ...map.spots.lookout,
+        radius: 20,
+        hint: () => 'Press E to look out over the village',
+        use: () => options.onOpenPanel?.('lookout', null),
+      },
+      {
+        ...map.spots.chest,
+        radius: 18,
+        hint: () => 'Press E to open the old chest',
+        use: () => options.onSpecial?.('chest'),
+      },
+      // The market stall on the square
       {
         x: 54 * TILE,
         y: 40 * TILE + 8,

@@ -295,3 +295,152 @@ function buildRope(p: WorldPalette, w: number, open: boolean): Sprite {
   }
   return sprite(canvas, 3, oy);
 }
+
+// ---------------------------------------------------------------------------
+// Props for the zones that open at level 3 and higher
+// ---------------------------------------------------------------------------
+
+export function buildCafeTable(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(24, 28);
+  oval(ctx, p.shadow, 12, 26, 10, 2);
+  rect(ctx, p.metal, 11, 10, 2, 16); // umbrella pole
+  for (let y = 0; y <= 6; y++) {
+    const half = Math.round(3 + (y / 6) * 8);
+    for (let x = -half; x <= half; x++)
+      rect(ctx, Math.floor((x + 12) / 3) % 2 ? '#FFFFFF' : '#E84A8A', 12 + x, y + 2, 1, 1);
+  }
+  rect(ctx, shade('#E84A8A', -0.3), 1, 9, 22, 1);
+  rect(ctx, p.wood, 4, 18, 16, 3); // table top
+  rect(ctx, p.woodDark, 4, 21, 16, 1);
+  rect(ctx, '#FFFFFF', 6, 16, 3, 2); // a cup
+  rect(ctx, '#7A4B3A', 7, 16, 1, 1);
+  rect(ctx, '#FFC933', 14, 17, 4, 1); // a book
+  rect(ctx, '#3D7BF0', 0, 21, 3, 5); // chairs
+  rect(ctx, '#3D7BF0', 21, 21, 3, 5);
+  if (p.snowy) rect(ctx, p.snow, 3, 2, 18, 1);
+  return sprite(canvas, 12, 26);
+}
+
+export function buildFountain(p: WorldPalette): Sprite {
+  const w = 4 * TILE + 8;
+  const { canvas, ctx } = makeCanvas(w, 92);
+  const cx = w / 2;
+  // stone rim around the pond (the pond itself is water tiles under it)
+  rect(ctx, p.stoneDark, 0, 24, w, 4);
+  rect(ctx, pick(p.stone, 0), 0, 22, w, 3);
+  rect(ctx, p.stoneDark, 0, 86, w, 4);
+  rect(ctx, pick(p.stone, 0), 0, 84, w, 3);
+  rect(ctx, p.stoneDark, 0, 22, 4, 68);
+  rect(ctx, p.stoneDark, w - 4, 22, 4, 68);
+  // the column and its bowl
+  rect(ctx, pick(p.stone, 1), cx - 4, 40, 8, 34);
+  rect(ctx, p.stoneDark, cx + 2, 40, 2, 34);
+  oval(ctx, p.stoneDark, cx, 40, 14, 3);
+  oval(ctx, pick(p.stone, 2), cx, 39, 12, 2);
+  // water spray
+  rect(ctx, p.waterLight, cx - 1, 8, 2, 30);
+  for (const [dx, dy] of [
+    [-6, 14],
+    [6, 14],
+    [-10, 24],
+    [10, 24],
+    [-12, 34],
+    [12, 34],
+  ] as const) {
+    rect(ctx, p.waterLight, cx + dx, dy, 2, 3);
+  }
+  rect(ctx, '#FFFFFF', cx - 1, 6, 2, 2);
+  if (p.snowy) rect(ctx, p.snow, cx - 12, 37, 24, 1);
+  return sprite(canvas, cx, 90);
+}
+
+export function buildTent(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(32, 30);
+  oval(ctx, p.shadow, 16, 28, 15, 2);
+  for (let y = 0; y < 22; y++) {
+    const half = Math.round(2 + (y / 22) * 14);
+    rect(ctx, '#FF8A3D', 16 - half, y + 4, half, 1);
+    rect(ctx, '#E26A20', 16, y + 4, half, 1);
+  }
+  rect(ctx, '#3A2A22', 13, 16, 6, 10); // the opening
+  rect(ctx, '#FFC933', 15, 20, 2, 2); // a lantern inside
+  rect(ctx, p.woodDark, 15, 0, 2, 5); // pole
+  rect(ctx, '#F2453D', 17, 0, 5, 3); // flag
+  if (p.snowy) rect(ctx, p.snow, 8, 10, 6, 1);
+  return sprite(canvas, 16, 28);
+}
+
+export function buildTelescopeStand(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(18, 26);
+  oval(ctx, p.shadow, 9, 24, 7, 1);
+  rect(ctx, p.metal, 4, 14, 2, 10); // tripod
+  rect(ctx, p.metal, 12, 14, 2, 10);
+  rect(ctx, p.metal, 8, 12, 2, 12);
+  for (let i = 0; i < 14; i++)
+    rect(ctx, i < 3 ? '#FFC933' : '#E8EBF5', 2 + i, 12 - Math.round(i * 0.6), 3, 3);
+  rect(ctx, '#3D7BF0', 6, 7, 6, 2); // a stripe
+  return sprite(canvas, 9, 24);
+}
+
+export function buildTrain(p: WorldPalette): Sprite {
+  const W = 32;
+  const H = 8 * TILE;
+  const { canvas, ctx } = makeCanvas(W, H + 6);
+  const car = (top: number, height: number, body: string) => {
+    rect(ctx, p.shadow, 2, top + 2, W - 2, height);
+    rect(ctx, body, 1, top, W - 2, height);
+    rect(ctx, shade(body, -0.25), W - 6, top, 5, height);
+    rect(ctx, shade(body, 0.3), 1, top, W - 2, 2);
+    for (let y = top + 8; y < top + height - 6; y += 12) rect(ctx, p.glass, 5, y, W - 14, 6); // windows
+  };
+  // engine at the top, with a funnel, then two carriages
+  rect(ctx, '#2A3550', 9, 0, 14, 10);
+  rect(ctx, '#46557A', 11, 0, 10, 3);
+  car(8, 40, '#F2453D');
+  rect(ctx, '#FFC933', 12, 12, 8, 4); // the headlamp
+  car(52, 34, '#3D7BF0');
+  car(90, 36, '#18B892');
+  rect(ctx, p.metal, 14, 48, 4, 4); // couplings
+  rect(ctx, p.metal, 14, 86, 4, 4);
+  if (p.snowy) rect(ctx, p.snow, 2, 8, W - 4, 2);
+  return sprite(canvas, W / 2, H + 2);
+}
+
+export function buildRoseArch(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(40, 40);
+  rect(ctx, p.woodDark, 2, 10, 3, 30);
+  rect(ctx, p.woodDark, 35, 10, 3, 30);
+  for (let x = 2; x < 38; x++) {
+    const y = Math.round(10 - Math.sin(((x - 2) / 35) * Math.PI) * 8);
+    rect(ctx, p.leaf, x, y, 1, 4);
+  }
+  const roses = p.flowers.length ? p.flowers : ['#FF4D6D', '#FFFFFF'];
+  for (const [x, y] of [
+    [4, 8],
+    [10, 4],
+    [18, 2],
+    [26, 3],
+    [33, 7],
+    [3, 18],
+    [36, 16],
+    [3, 28],
+    [36, 26],
+  ] as const) {
+    rect(ctx, pick(roses, x + y), x, y, 3, 3);
+  }
+  if (p.snowy) rect(ctx, p.snow, 8, 2, 24, 1);
+  return sprite(canvas, 20, 38);
+}
+
+export function buildChest(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(18, 16);
+  oval(ctx, p.shadow, 9, 14, 8, 1);
+  rect(ctx, '#B8743F', 1, 5, 16, 9);
+  rect(ctx, '#86502B', 1, 2, 16, 5); // lid
+  rect(ctx, '#FFC933', 1, 6, 16, 1); // gold band
+  rect(ctx, '#FFC933', 7, 6, 4, 4); // lock
+  rect(ctx, '#86502B', 8, 7, 2, 2);
+  rect(ctx, '#FFE27A', 3, 3, 2, 1);
+  if (p.snowy) rect(ctx, p.snow, 1, 1, 16, 1);
+  return sprite(canvas, 9, 14);
+}

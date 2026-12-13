@@ -11,7 +11,7 @@ import type { Toaster } from './toast.js';
 
 /** Pays out a quest that is ready. Returns false if it was not ready. */
 export function claimQuest(
-  store: GameStore,
+  store: Pick<GameStore, 'getState' | 'dispatch'>,
   toaster: Toaster,
   quest: QuestDef,
   now = new Date(),

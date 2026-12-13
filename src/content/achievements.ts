@@ -11,7 +11,8 @@ export type AchievementId =
   | 'ten-notes'
   | 'explorer'
   | 'level-5'
-  | 'first-purchase';
+  | 'first-purchase'
+  | 'secret-gardener';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -83,7 +84,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'explorer',
     name: 'Explorer',
-    text: 'Visit all six buildings.',
+    text: 'Visit every building in the village.',
     icon: '⌂',
     color: '#18B892',
   },
@@ -94,5 +95,12 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     text: 'Buy something at the stall.',
     icon: '¢',
     color: '#FF8A3D',
+  },
+  {
+    id: 'secret-gardener',
+    name: 'Secret gardener',
+    text: 'Find the chest in the Secret Garden.',
+    icon: '✿',
+    color: '#E84A8A',
   },
 ];

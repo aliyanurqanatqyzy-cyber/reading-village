@@ -3,6 +3,7 @@ import { bookshelfPanel } from './bookshelf.js';
 import { cabinDeskPanel } from './cabin-desk.js';
 import { comingSoonPanel } from './coming-soon.js';
 import { libraryPanel } from './library.js';
+import { bookshopPanel, cafePanel, lookoutPanel, stationPanel } from './places.js';
 import { shopPanel } from './shop.js';
 import type { PanelDefinition } from './panel-host.js';
 
@@ -12,6 +13,10 @@ export const PANELS: Readonly<Record<Exclude<PanelId, 'wardrobe'>, PanelDefiniti
   library: libraryPanel,
   bookshelf: bookshelfPanel,
   shop: shopPanel,
+  bookshop: bookshopPanel,
+  cafe: cafePanel,
+  station: stationPanel,
+  lookout: lookoutPanel,
   'clock-tower': comingSoonPanel(
     'clock-tower',
     'Clock Tower',

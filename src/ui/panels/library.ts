@@ -8,7 +8,7 @@ import {
   type BookInput,
 } from '../../core/rules/books.js';
 import type { Book, BookStatus, GameState } from '../../core/types.js';
-import { rewardBookById } from '../../content/reward-books.js';
+import { freeTextUrl } from '../../content/classics.js';
 import { el } from '../dom.js';
 import { plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
@@ -318,11 +318,11 @@ function bookRow(book: Book, ctx: PanelContext): HTMLElement {
 
 /** Level-up classics link to their free text on Project Gutenberg. */
 function freeLink(book: Book): HTMLElement | null {
-  const reward = rewardBookById(book.id);
-  if (!reward) return null;
+  const url = freeTextUrl(book.id);
+  if (!url) return null;
   return el(
     'a',
-    { class: 'book-row__link', href: reward.url, target: '_blank', rel: 'noopener noreferrer' },
+    { class: 'book-row__link', href: url, target: '_blank', rel: 'noopener noreferrer' },
     'Read it free on Project Gutenberg',
     el('span', { class: 'visually-hidden' }, ' (opens in a new tab)'),
   );

@@ -48,3 +48,23 @@ export function minutesBetween(
     .filter((e) => e.date >= fromKey && e.date <= toKey)
     .reduce((sum, e) => sum + e.minutes, 0);
 }
+
+/** The longest run of reading days ever. */
+export function longestStreak(log: readonly ReadingEntry[]): number {
+  const days = [...readingDays(log)].sort();
+  let best = 0;
+  let run = 0;
+  let previous: string | null = null;
+  for (const day of days) {
+    if (previous) {
+      const next = new Date(`${previous}T12:00:00`);
+      next.setDate(next.getDate() + 1);
+      run = dayKey(next) === day ? run + 1 : 1;
+    } else {
+      run = 1;
+    }
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return best;
+}

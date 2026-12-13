@@ -12,11 +12,11 @@ export interface QuestProgress {
   target: number;
 }
 
-const targetOf = (goal: Goal) =>
-  goal.kind === 'visit' || goal.kind === 'noteOnChapter' ? 1 : goal.count;
+const targetOf = (goal: Goal) => ('count' in goal ? goal.count : 1);
 
 /** Goals that are measured "right now" rather than counted up since the quest began. */
-const isAbsolute = (goal: Goal) => goal.kind === 'visit' || goal.kind === 'streak';
+const isAbsolute = (goal: Goal) =>
+  goal.kind === 'visit' || goal.kind === 'streak' || goal.kind === 'finishBook';
 
 /** The period a claim belongs to: today for daily quests, this week for weekly, none for story. */
 export function periodOf(quest: QuestDef, now: Date): string | null {
@@ -52,6 +52,8 @@ export function totalFor(goal: Goal, state: GameState, now: Date): number {
       return currentStreak(log, now);
     case 'readingDays':
       return readingDays(log).size;
+    case 'finishBook':
+      return state.books.some((b) => b.id === goal.bookId && b.status === 'finished') ? 1 : 0;
     case 'noteOnChapter':
       return state.notes.filter((n) => n.chapter?.trim().toLowerCase() === goal.chapter).length;
   }
@@ -95,6 +97,7 @@ export function isClaimed(quest: QuestDef, state: GameState, now: Date): boolean
 
 export function questStatus(quest: QuestDef, state: GameState, now: Date): QuestStatus {
   if (isClaimed(quest, state, now)) return 'claimed';
+  if (quest.minLevel && state.progress.level < quest.minLevel) return 'locked';
   if (quest.type === 'story') {
     if (quest.requires && !state.quests.claimed.some((c) => c.id === quest.requires))
       return 'locked';

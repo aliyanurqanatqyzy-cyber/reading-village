@@ -176,6 +176,12 @@ export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement
       case 'crates':
         drawCrates(ctx, p, x, y);
         break;
+      case 'log':
+        drawLog(ctx, p, x, y);
+        break;
+      case 'deck':
+        drawDeck(ctx, p, x, y);
+        break;
     }
   }
 
@@ -471,6 +477,28 @@ function drawCrates(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y
   rect(ctx, '#FF3B3B', x + 3, y + 5, 2, 2); // apples on top
   rect(ctx, '#FFC233', x + 5, y + 5, 2, 2);
   if (p.snowy) rect(ctx, p.snow, x + 1, y + 6, 8, 1);
+}
+
+/** A log to sit on by the camp fire. */
+function drawLog(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  rect(ctx, p.shadow, x + 1, y + 13, 14, 2);
+  rect(ctx, p.trunk, x + 1, y + 8, 14, 5);
+  rect(ctx, p.trunkDark, x + 1, y + 12, 14, 1);
+  oval(ctx, '#C98A55', x + 2, y + 10, 1, 2); // cut end with rings
+  rect(ctx, p.trunkDark, x + 2, y + 10, 1, 1);
+  if (p.snowy) rect(ctx, p.snow, x + 3, y + 8, 10, 1);
+}
+
+/** The wooden lookout platform on the hill (5 × 2 tiles, walkable). */
+function drawDeck(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  const w = 5 * TILE;
+  const h = 2 * TILE;
+  rect(ctx, p.woodDark, x, y, w, h);
+  for (let py = y + 1; py < y + h; py += 4) rect(ctx, p.wood, x + 1, py, w - 2, 3);
+  rect(ctx, p.woodDark, x, y, w, 2); // railing at the back
+  for (let px = x + 2; px < x + w; px += 10) rect(ctx, p.woodDark, px, y - 6, 2, 8);
+  rect(ctx, p.wood, x, y - 6, w, 2);
+  if (p.snowy) rect(ctx, p.snow, x, y - 7, w, 1);
 }
 
 /** A small bed of tulips in a wooden frame. */

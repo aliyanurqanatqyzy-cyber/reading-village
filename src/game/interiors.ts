@@ -21,7 +21,11 @@ export type PanelId =
   | 'clock-tower'
   | 'observatory'
   | 'post-office'
-  | 'shop';
+  | 'shop'
+  | 'bookshop'
+  | 'cafe'
+  | 'station'
+  | 'lookout';
 
 export type FurnitureKind =
   | 'desk'
@@ -185,6 +189,60 @@ export const ROOMS: Readonly<Record<BuildingId, Room>> = {
       f('globe', 11, 5),
       f('desk', 1, 6, 2, 1),
       f('rug', 4, 6, 6, 2),
+      f('plant', 12, 8),
+    ],
+  },
+  bookshop: {
+    id: 'bookshop',
+    floor: 'wood',
+    wall: '#C6F0E4',
+    decor: [{ kind: 'window', col: 6, w: 2 }],
+    furniture: [
+      f('tallShelf', 1, 2, 4, 2),
+      f('tallShelf', 9, 2, 4, 2),
+      f('counter', 5, 4, 4, 1, { panel: 'bookshop', verb: "browse Mabel's classics" }),
+      f('bookcase', 1, 6, 3, 1),
+      f('bookcase', 10, 6, 3, 1),
+      f('readingTable', 2, 8, 2, 1),
+      f('armchair', 11, 8),
+      f('rug', 5, 6, 4, 2),
+    ],
+  },
+  cafe: {
+    id: 'cafe',
+    floor: 'checker',
+    wall: '#FFE1EE',
+    decor: [
+      { kind: 'window', col: 2, w: 2 },
+      { kind: 'noticeBoard', col: 6, w: 2 },
+      { kind: 'window', col: 10, w: 2 },
+    ],
+    furniture: [
+      f('counter', 4, 3, 6, 1, { panel: 'cafe', verb: 'read the café menu' }),
+      f('readingTable', 2, 6, 2, 1),
+      f('readingTable', 10, 6, 2, 1),
+      f('armchair', 1, 6),
+      f('armchair', 12, 6),
+      f('plant', 1, 8),
+      f('plant', 12, 8),
+      f('lamp', 9, 8),
+    ],
+  },
+  station: {
+    id: 'station',
+    floor: 'stone',
+    wall: '#D9E1F2',
+    decor: [
+      { kind: 'clockFace', col: 5, w: 4 },
+      { kind: 'window', col: 1, w: 3 },
+      { kind: 'window', col: 10, w: 3 },
+    ],
+    furniture: [
+      f('counter', 9, 4, 4, 1, { panel: 'station', verb: 'look at the book worlds' }),
+      f('sofa', 1, 5, 3, 1),
+      f('sofa', 1, 7, 3, 1),
+      f('mailbags', 12, 7),
+      f('globe', 5, 4),
       f('plant', 12, 8),
     ],
   },

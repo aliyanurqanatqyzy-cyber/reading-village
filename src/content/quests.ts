@@ -10,7 +10,8 @@ export type Goal =
   | { kind: 'visit'; place: string; placeName: string }
   | { kind: 'streak'; count: number }
   | { kind: 'readingDays'; count: number }
-  | { kind: 'noteOnChapter'; chapter: string };
+  | { kind: 'noteOnChapter'; chapter: string }
+  | { kind: 'finishBook'; bookId: string; bookTitle: string };
 
 export interface QuestDef {
   id: string;
@@ -23,6 +24,8 @@ export interface QuestDef {
   /** Story quests come from a villager, one after another. */
   giver?: NpcId;
   requires?: string;
+  /** Hidden until the player reaches this level (for quests in later zones). */
+  minLevel?: number;
   offer?: string;
   /** Said when the player comes back before the task is done. */
   reminder?: string;
@@ -162,6 +165,117 @@ export const QUESTS: readonly QuestDef[] = [
     reminder: 'Keep logging those pages!',
     thanks: 'Delivered! You read faster than I walk.',
   },
+  {
+    id: 'pip-bookshop',
+    type: 'story',
+    giver: 'pip',
+    requires: 'pip-parcel',
+    minLevel: 3,
+    title: 'A parcel for the Bookshop',
+    task: 'Visit the Bookshop',
+    goal: { kind: 'visit', place: 'bookshop', placeName: 'the Bookshop' },
+    reward: { xp: 40, coins: 15 },
+    offer:
+      'Market Street is open! Could you look in at the Bookshop for me? Mabel has a parcel waiting.',
+    reminder: 'Cross the bridge east of the village; the Bookshop is on the square.',
+    thanks: 'Thank you! Mabel says you have excellent taste.',
+  },
+  // ---- Mabel (Market Street, level 3)
+  {
+    id: 'mabel-classics',
+    type: 'story',
+    giver: 'mabel',
+    title: 'Two from my shelf',
+    task: 'Add 2 books to your list',
+    goal: { kind: 'addBook', count: 2 },
+    reward: { xp: 60, coins: 20 },
+    offer: 'My shelf is full of classics, free to read. Add two to your list. Any two!',
+    reminder: 'The shelf is inside the shop, behind the counter.',
+    thanks: 'Wonderful choices. Come back and tell me how they end. Well, not the ending.',
+  },
+  {
+    id: 'mabel-finish',
+    type: 'story',
+    giver: 'mabel',
+    requires: 'mabel-classics',
+    title: 'Two last pages',
+    task: 'Finish 2 books',
+    goal: { kind: 'finish', count: 2 },
+    reward: { xp: 200, coins: 50 },
+    offer: 'Now the real test: finish two books. Take as long as you like.',
+    reminder: 'One page at a time.',
+    thanks: 'Two finished books! You are a proper reader now.',
+  },
+  // ---- Rowan (Forest Camp, level 5)
+  {
+    id: 'rowan-week',
+    type: 'story',
+    giver: 'rowan',
+    title: 'Seven fires',
+    task: 'Read 7 days in a row',
+    goal: { kind: 'streak', count: 7 },
+    reward: { xp: 250, coins: 60 },
+    offer:
+      'At this camp we light a fire every evening. Read seven evenings in a row, and you will have earned a story.',
+    reminder: 'Do not let the fire go out!',
+    thanks: 'Seven fires, seven evenings. Sit down, and I will tell you a story.',
+  },
+  {
+    id: 'rowan-marathon',
+    type: 'story',
+    giver: 'rowan',
+    requires: 'rowan-week',
+    title: 'The long trail',
+    task: 'Read 300 pages',
+    goal: { kind: 'pages', count: 300 },
+    reward: { xp: 250, coins: 60 },
+    offer: 'The forest trail is long. So is this challenge: three hundred pages.',
+    reminder: 'Keep walking the trail, page by page.',
+    thanks: 'Three hundred pages. The forest is proud of you.',
+  },
+  // ---- Tilly (Train Station, level 7): trips into book worlds
+  {
+    id: 'tilly-wonderland',
+    type: 'story',
+    giver: 'tilly',
+    title: 'Ticket to Wonderland',
+    task: "Finish Alice's Adventures in Wonderland",
+    goal: {
+      kind: 'finishBook',
+      bookId: 'reward-alice',
+      bookTitle: "Alice's Adventures in Wonderland",
+    },
+    reward: { xp: 200, coins: 60 },
+    offer: 'First stop: Wonderland! Finish the book about Alice, and the trip is yours.',
+    reminder: 'You will find Alice on your reading list, if you reached level 2.',
+    thanks: 'Welcome back from Wonderland! Mind the rabbit holes.',
+  },
+  {
+    id: 'tilly-oz',
+    type: 'story',
+    giver: 'tilly',
+    requires: 'tilly-wonderland',
+    title: 'Ticket to Oz',
+    task: 'Finish The Wonderful Wizard of Oz',
+    goal: { kind: 'finishBook', bookId: 'reward-oz', bookTitle: 'The Wonderful Wizard of Oz' },
+    reward: { xp: 200, coins: 60 },
+    offer: 'Next stop: the Emerald City. Finish the book about Oz.',
+    reminder: 'Follow the yellow brick road. Page by page.',
+    thanks: 'There is no place like the village, is there?',
+  },
+  {
+    id: 'tilly-neverland',
+    type: 'story',
+    giver: 'tilly',
+    requires: 'tilly-oz',
+    title: 'Ticket to Neverland',
+    task: 'Finish Peter Pan',
+    goal: { kind: 'finishBook', bookId: 'reward-peter-pan', bookTitle: 'Peter Pan' },
+    reward: { xp: 200, coins: 60 },
+    offer: 'Last stop: second star to the right. Finish Peter Pan.',
+    reminder: 'Think happy thoughts and keep reading.',
+    thanks: 'All three worlds! You are our most travelled passenger.',
+  },
   // ---- Daily and weekly
   {
     id: 'daily-pages',
@@ -170,6 +284,15 @@ export const QUESTS: readonly QuestDef[] = [
     task: 'Read 10 pages today',
     goal: { kind: 'pages', count: 10 },
     reward: { xp: 25, coins: 5 },
+  },
+  {
+    id: 'daily-cafe',
+    type: 'daily',
+    minLevel: 3,
+    title: 'Café special',
+    task: 'Read 20 pages today',
+    goal: { kind: 'pages', count: 20 },
+    reward: { xp: 30, coins: 10 },
   },
   {
     id: 'daily-minutes',
