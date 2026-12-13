@@ -32,9 +32,22 @@ export interface ReadingEntry {
   minutes: number;
 }
 
+export type CharacterStyle = 'short' | 'braid' | 'curls' | 'beanie';
+
+/** How the player's character looks. Colours are #rrggbb from the lists in content/characters. */
+export interface Appearance {
+  style: CharacterStyle;
+  hair: string;
+  skin: string;
+  coat: string;
+  scarf: string;
+}
+
 export interface Profile {
   name: string;
+  /** Null until the player has created their character. */
   createdAt: string | null;
+  appearance: Appearance;
 }
 
 export interface Progress {

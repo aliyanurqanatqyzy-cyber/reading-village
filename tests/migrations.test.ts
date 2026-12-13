@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../src/core/initial-state.js';
+import { DEFAULT_APPEARANCE } from '../src/content/characters.js';
 import { migrateSave, normalizeState, type Migration } from '../src/save/migrations.js';
 import { CURRENT_SCHEMA_VERSION, SaveError, toSaveFile } from '../src/save/save-file.js';
 
@@ -8,6 +9,25 @@ describe('migrateSave', () => {
     const state = createInitialState();
     state.progress.coins = 12;
     expect(migrateSave(toSaveFile(state))).toEqual(state);
+  });
+
+  it('upgrades a real version 1 save: the character gets the default look', () => {
+    // What step 1 of the game wrote to IndexedDB
+    const v1 = {
+      schemaVersion: 1,
+      savedAt: '2026-12-14T00:58:12.000Z',
+      state: {
+        profile: { name: '', createdAt: null },
+        progress: { level: 1, xp: 0, coins: 0 },
+        books: [],
+        readingLog: [],
+        world: { position: { x: 268, y: 504 }, visited: [] },
+        settings: { sound: false, theme: 'day' },
+      },
+    };
+    const state = migrateSave(v1);
+    expect(state.profile.appearance).toEqual(DEFAULT_APPEARANCE);
+    expect(state.world.position).toEqual({ x: 268, y: 504 });
   });
 
   it('runs every migration in order from the old version to the target', () => {

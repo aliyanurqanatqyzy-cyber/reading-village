@@ -12,6 +12,8 @@ export interface SettingsOptions {
   onOpenChange: (open: boolean) => void;
   /** Called after an import or reset, when the game must restart with new data. */
   onGameReplaced: () => void;
+  /** Opens the character creator to change name and look. */
+  onEditCharacter: () => void;
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -26,6 +28,7 @@ export function createSettings({
   mount,
   onOpenChange,
   onGameReplaced,
+  onEditCharacter,
 }: SettingsOptions): void {
   const modal = createModal({
     id: 'settings',
@@ -68,7 +71,20 @@ export function createSettings({
     el('div', { class: 'btn-row' }, confirmYes, confirmNo),
   );
 
+  const editButton = el('button', { type: 'button', class: 'btn' }, 'Change character');
+  editButton.addEventListener('click', () => {
+    modal.close();
+    onEditCharacter();
+  });
+
   modal.body.append(
+    el(
+      'section',
+      { class: 'card', 'aria-labelledby': 'character-heading' },
+      el('h3', { id: 'character-heading', class: 'card__title' }, 'Your character'),
+      el('p', { class: 'card__text' }, 'Change your name, look and colours.'),
+      el('div', { class: 'btn-row' }, editButton),
+    ),
     el(
       'section',
       { class: 'card', 'aria-labelledby': 'save-heading' },

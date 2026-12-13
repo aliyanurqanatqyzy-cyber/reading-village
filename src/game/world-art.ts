@@ -17,19 +17,16 @@ import {
   buildLamp,
   buildLighthouse,
   buildPine,
-  buildPlayerFrames,
   buildRoundTree,
   buildSapling,
   buildSnowman,
   buildSunflowers,
   buildUmbrella,
-  type PlayerFrames,
 } from './sprites.js';
 import type { PlacedSprite, Sprite } from './types.js';
 
 export interface WorldArt {
   ground: HTMLCanvasElement;
-  playerFrames: PlayerFrames;
   /** Everything tall that should be drawn at this level, in no particular order. */
   propsForLevel(level: number): PlacedSprite[];
 }
@@ -100,7 +97,6 @@ export function createWorldArt(map: VillageMap, palette: WorldPalette): WorldArt
 
   return {
     ground: buildGround(map, palette),
-    playerFrames: buildPlayerFrames(),
     propsForLevel(level) {
       return [
         ...staticProps,

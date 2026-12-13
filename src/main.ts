@@ -5,6 +5,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/controls.css';
 import './styles/ui.css';
+import './styles/creator.css';
 
 import { createGameStore } from './core/game-store.js';
 import { createGame } from './game/engine.js';
@@ -12,6 +13,7 @@ import { getSeason } from './game/season.js';
 import { SaveError } from './save/save-file.js';
 import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
+import { createCharacterCreator } from './ui/character-creator.js';
 import { createHint } from './ui/hint.js';
 import { createSettings } from './ui/settings.js';
 import { createToaster } from './ui/toast.js';
@@ -70,10 +72,39 @@ async function start() {
     fpsElement: debug ? fpsElement : null,
     startPosition: store.getState().world.position,
     level: currentLevel(),
+    appearance: store.getState().profile.appearance,
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
     onHint: (text) => hint.show(text),
   });
-  store.subscribe(() => game.setLevel(currentLevel()));
+  store.subscribe((state, previous) => {
+    game.setLevel(currentLevel());
+    if (state.profile.appearance !== previous.profile.appearance)
+      game.setAppearance(state.profile.appearance);
+  });
+
+  const creator = createCharacterCreator({
+    onOpenChange: (open) => game.setInputEnabled(!open),
+    onSubmit: ({ name, appearance, mode }) => {
+      if (mode === 'create') {
+        store.dispatch({
+          type: 'profile/created',
+          name,
+          appearance,
+          createdAt: new Date().toISOString(),
+        });
+        toaster.show(`Welcome to the village, ${name}!`, 'success');
+      } else {
+        store.dispatch({ type: 'profile/updated', name, appearance });
+        toaster.show('Your look is saved.', 'success');
+      }
+    },
+  });
+  const openCreator = (mode: 'create' | 'edit') => {
+    const { name, appearance } = store.getState().profile;
+    creator.open(mode, { name, appearance });
+  };
+  // First visit: the traveler must be created before playing
+  if (!store.getState().profile.createdAt) openCreator('create');
 
   createSettings({
     saves,
@@ -82,6 +113,7 @@ async function start() {
     onOpenChange: (open) => game.setInputEnabled(!open),
     // Simplest safe way to start over with new data: reload the page
     onGameReplaced: () => window.location.reload(),
+    onEditCharacter: () => openCreator('edit'),
   });
 
   // Save right away when the tab is hidden or closed

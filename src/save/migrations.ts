@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE, sanitizeAppearance } from '../content/characters.js';
 import { createInitialState } from '../core/initial-state.js';
 import type { GameState } from '../core/types.js';
 import { CURRENT_SCHEMA_VERSION, SaveError } from './save-file.js';
@@ -7,14 +8,22 @@ type UnknownRecord = Record<string, unknown>;
 /** A migration turns the state of version N into the state of version N + 1. */
 export type Migration = (state: UnknownRecord) => UnknownRecord;
 
-/**
- * Key = the version a migration starts from.
- * Example for the future: `1: (state) => ({ ...state, quests: [] })` upgrades v1 saves to v2.
- */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({});
+/** Key = the version a migration starts from. Never change an old migration; add a new one. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
+  /** v1 -> v2: characters get an appearance. Old saves start with the default look. */
+  1: (state) => ({
+    ...state,
+    profile: { ...asRecord(state.profile), appearance: { ...DEFAULT_APPEARANCE } },
+  }),
+});
 
-const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asRecord(value: unknown): UnknownRecord {
+  return isRecord(value) ? value : {};
+}
 
 /**
  * Reads any save (old or current) and returns a valid, current GameState.
@@ -67,6 +76,7 @@ export function normalizeState(raw: UnknownRecord): GameState {
     profile: {
       name: typeof profile.name === 'string' ? profile.name.slice(0, 40) : base.profile.name,
       createdAt: typeof profile.createdAt === 'string' ? profile.createdAt : null,
+      appearance: sanitizeAppearance(profile.appearance),
     },
     progress: {
       level: Math.floor(num(progress.level, 1, 1)),

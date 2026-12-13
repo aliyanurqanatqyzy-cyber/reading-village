@@ -10,6 +10,8 @@ import { createInput } from './input.js';
 import { createLoop } from './loop.js';
 import { createRenderer } from './renderer.js';
 import { createWorldArt } from './world-art.js';
+import { buildPlayerFrames } from './player-art.js';
+import type { Appearance } from '../core/types.js';
 import type { Drawable, Point, Season } from './types.js';
 
 /** How often the game reports the player's position (for saving). */
@@ -27,6 +29,7 @@ export interface GameOptions {
   startPosition?: Point | null;
   /** The player's level decides which zones are open. */
   level: number;
+  appearance: Appearance;
   onPlayerMoved?: (position: Point) => void;
   /** Called with a short text when the player stands near something to read, or null. */
   onHint?: (text: string | null) => void;
@@ -37,6 +40,8 @@ export interface Game {
   setInputEnabled(enabled: boolean): void;
   /** Opens or closes zones for a new level (gates, fog, collisions). */
   setLevel(level: number): void;
+  /** Redraws the player with a new look. */
+  setAppearance(appearance: Appearance): void;
   destroy(): void;
 }
 
@@ -49,6 +54,7 @@ export function createGame(
     fpsElement = null,
     startPosition = null,
     level,
+    appearance,
     onPlayerMoved,
     onHint,
   }: GameOptions,
@@ -58,6 +64,7 @@ export function createGame(
   const art = createWorldArt(map, palette);
   const world = createCollisionWorld(map);
 
+  let playerFrames = buildPlayerFrames(appearance);
   let props = art.propsForLevel(level);
   let fog = buildFog(map, level, FOG_TINT);
   let currentLevel = level;
@@ -84,7 +91,7 @@ export function createGame(
   const playerDrawable: Drawable = {
     sortY: player.y,
     draw(ctx) {
-      const frame = art.playerFrames[player.direction][player.frame];
+      const frame = playerFrames[player.direction][player.frame];
       if (!frame) return;
       ctx.drawImage(
         frame.canvas,
@@ -176,6 +183,9 @@ export function createGame(
 
   return {
     setInputEnabled: (enabled) => input.setEnabled(enabled),
+    setAppearance(next) {
+      playerFrames = buildPlayerFrames(next);
+    },
     setLevel(next) {
       if (next === currentLevel) return;
       currentLevel = next;

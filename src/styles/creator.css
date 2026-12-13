@@ -1,0 +1,211 @@
+/* ------------------------------------------------------------------ */
+/* Character creator                                                   */
+/* ------------------------------------------------------------------ */
+
+.modal--wide {
+  width: min(880px, calc(100vw - 2rem));
+}
+
+.creator {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+/* The preview stands on a little patch of grass, like in the game */
+.creator__stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(ellipse 60% 14% at 50% 78%, rgba(29, 43, 79, 0.18), transparent 70%),
+    linear-gradient(#bfe8ff 0 52%, #7fd858 52% 100%);
+}
+
+.creator__canvas {
+  width: 96px;
+  height: 144px;
+  image-rendering: pixelated;
+}
+
+.creator__nametag {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creator__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.creator__actions {
+  justify-content: flex-end;
+  padding-top: var(--space-2);
+}
+
+/* ---- Text field ---- */
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field__label,
+.choice-group__legend {
+  font-weight: 700;
+}
+
+.field__input {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font: var(--text-lg) / 1.2 var(--font-ui);
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+
+.field__help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.field__error {
+  margin: 0;
+  color: #b3261e;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ---- Radio groups styled as cards and colour chips ---- */
+
+.choice-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group__legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.style-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.style-card,
+.swatch {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real radio input stays in the page for keyboards and screen readers */
+.style-card__input,
+.swatch__input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.style-card__box {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.style-card__box canvas {
+  width: 48px;
+  height: 72px;
+  image-rendering: pixelated;
+}
+
+.style-card__input:checked + .style-card__box {
+  border-color: var(--ink);
+  background: #fff;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.style-card__input:focus-visible + .style-card__box,
+.swatch__input:focus-visible + .swatch__chip {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.swatches-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.swatch__chip {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border: 2px solid rgba(29, 43, 79, 0.25);
+  border-radius: 50%;
+  background: var(--chip);
+}
+
+/* The chosen colour gets a ring and a dot, so it is not shown by colour alone */
+.swatch__input:checked + .swatch__chip {
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--ink);
+  background-image: radial-gradient(circle, #fff 0 3px, var(--ink) 3px 5px, transparent 5px);
+}
+
+.btn--primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.btn--primary:hover {
+  background: #2a3a66;
+}
+
+@media (max-width: 640px) {
+  .creator {
+    grid-template-columns: 1fr;
+  }
+
+  .creator__stage {
+    position: static;
+  }
+
+  .style-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

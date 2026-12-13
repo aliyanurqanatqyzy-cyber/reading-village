@@ -16,6 +16,8 @@ import { createRng } from '../game/random.js';
 import { SEASONS } from '../game/season.js';
 import type { Rect, Season } from '../game/types.js';
 import { createWorldArt } from '../game/world-art.js';
+import { buildPlayerFrames } from '../game/player-art.js';
+import { DEFAULT_APPEARANCE } from '../content/characters.js';
 import { el } from '../ui/dom.js';
 
 /** The part of the map we show: the village square with the cabin, library and pond. */
@@ -49,6 +51,7 @@ function renderSeason(season: Season) {
   const palette = WORLD_PALETTES[season];
   const map = createVillageMap({ season });
   const art = createWorldArt(map, palette);
+  const playerFrames = buildPlayerFrames(DEFAULT_APPEARANCE);
   const weather = createWeather({
     season,
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -117,7 +120,7 @@ function renderSeason(season: Season) {
     ctx.drawImage(art.ground, CROP.x, CROP.y, CROP.w, CROP.h, CROP.x, CROP.y, CROP.w, CROP.h);
     for (const p of props) ctx.drawImage(p.sprite.canvas, p.left, p.top);
     // the player, standing by the cabin
-    const frame = art.playerFrames.down[0];
+    const frame = playerFrames.down[0];
     if (frame)
       ctx.drawImage(frame.canvas, map.spawn.x - frame.anchorX, map.spawn.y - frame.anchorY);
     weather.draw(ctx);

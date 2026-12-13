@@ -7,7 +7,7 @@ import { T } from './map.js';
 import { hashCell } from './random.js';
 import type { BuildingDef, VillageMap } from './map.js';
 import type { TreeColors, WorldPalette } from './palette.js';
-import type { Direction, Point, Rect, Sprite } from './types.js';
+import type { Point, Rect, Sprite } from './types.js';
 
 export interface HouseArt {
   sprite: Sprite;
@@ -16,8 +16,6 @@ export interface HouseArt {
   /** Top of the chimney, relative to the sprite (used for smoke later). */
   chimney: Point | null;
 }
-
-export type PlayerFrames = Record<Direction, Sprite[]>;
 
 // ---------------------------------------------------------------------------
 // Drawing helpers
@@ -1000,138 +998,4 @@ function drawDome(
   rect(ctx, p.ink, cx - 3, base - radius + 3, 6, radius - 3);
   rect(ctx, p.lamplight, cx - 1, base - radius - 1, 3, 9);
   rect(ctx, shade(p.lamplight, -0.3), cx + 1, base - radius - 1, 1, 9);
-}
-
-// ---------------------------------------------------------------------------
-// Player
-// ---------------------------------------------------------------------------
-
-const PLAYER = {
-  hair: '#4A3428',
-  hairLight: '#6A4B39',
-  skin: '#EBC29B',
-  blush: '#E39A9A',
-  coat: '#3A5683',
-  coatDark: '#2B4166',
-  scarf: '#F2B84B',
-  scarfDark: '#C98E2A',
-  pants: '#2F2B3A',
-  boots: '#5A3B2E',
-  eye: '#23334F',
-  bag: '#8A5A3B',
-  bagDark: '#6B4530',
-};
-
-export const PLAYER_DIRECTIONS = ['down', 'up', 'left', 'right'];
-
-/**
- * Builds 4 walk frames for each direction. Frame 0 and 2 = standing, 1 and 3 = steps.
- */
-export function buildPlayerFrames(): PlayerFrames {
-  const frames: PlayerFrames = { down: [], up: [], left: [], right: [] };
-  for (let f = 0; f < 4; f++) {
-    for (const dir of ['down', 'up', 'right'] as const) {
-      const { canvas, ctx } = makeCanvas(16, 22);
-      drawPlayer(ctx, dir, f);
-      frames[dir].push(sprite(canvas, 8, 21));
-    }
-    // Left is a mirror image of right
-    const { canvas, ctx } = makeCanvas(16, 22);
-    ctx.translate(16, 0);
-    ctx.scale(-1, 1);
-    const right = frames.right[f];
-    if (right) ctx.drawImage(right.canvas, 0, 0);
-    frames.left.push(sprite(canvas, 8, 21));
-  }
-  return frames;
-}
-
-function drawPlayer(
-  ctx: CanvasRenderingContext2D,
-  dir: 'down' | 'up' | 'right',
-  frame: number,
-): void {
-  const c = PLAYER;
-  const stepping = frame % 2 === 1;
-  const lift = frame === 1 ? 'left' : frame === 3 ? 'right' : null;
-  const bob = stepping ? 1 : 0; // body dips slightly on each step
-  const r = (color: string, x: number, y: number, w: number, h: number) =>
-    rect(ctx, color, x, y + bob, w, h);
-
-  // Shadow on the ground
-  oval(ctx, 'rgba(35, 51, 79, 0.28)', 8, 20, 5, 1);
-
-  if (dir === 'right') {
-    // legs: front and back leg swing horizontally
-    const front = lift === 'left' ? 2 : lift === 'right' ? -1 : 0;
-    rect(ctx, c.pants, 6 - front, 16, 2, 3);
-    rect(ctx, c.boots, 6 - front, 19, 3, 2);
-    rect(ctx, c.pants, 8 + front, 16, 2, 3);
-    rect(ctx, c.boots, 8 + front, 19, 3, 2);
-    // backpack, body, arm
-    r(c.bag, 3, 10, 3, 6);
-    r(c.bagDark, 3, 15, 3, 1);
-    r(c.coat, 5, 10, 6, 7);
-    r(c.coatDark, 5, 16, 6, 1);
-    r(c.coatDark, 8, 11 + (stepping ? 1 : 0), 2, 4);
-    r(c.skin, 8, 15 + (stepping ? 1 : 0), 2, 1);
-    // scarf with a tail blowing back
-    r(c.scarf, 5, 9, 7, 2);
-    r(c.scarfDark, 4, 10, 2, 3);
-    // head in profile
-    r(c.skin, 6, 3, 6, 6);
-    r(c.hair, 5, 1, 7, 3);
-    r(c.hair, 5, 3, 3, 4);
-    r(c.hairLight, 7, 1, 3, 1);
-    r(c.eye, 10, 5, 1, 2);
-    r(c.blush, 10, 7, 1, 1);
-    return;
-  }
-
-  // legs for front and back views
-  const leftLeg = lift === 'left' ? 2 : 3;
-  const rightLeg = lift === 'right' ? 2 : 3;
-  rect(ctx, c.pants, 5, 16, 2, leftLeg);
-  rect(ctx, c.boots, 5, 16 + leftLeg, 2, 2);
-  rect(ctx, c.pants, 9, 16, 2, rightLeg);
-  rect(ctx, c.boots, 9, 16 + rightLeg, 2, 2);
-
-  // arms swing opposite to the legs
-  const leftArm = lift === 'right' ? 1 : 0;
-  const rightArm = lift === 'left' ? 1 : 0;
-  r(c.coatDark, 3, 10 + leftArm, 2, 5);
-  r(c.skin, 3, 15 + leftArm, 2, 1);
-  r(c.coatDark, 11, 10 + rightArm, 2, 5);
-  r(c.skin, 11, 15 + rightArm, 2, 1);
-
-  r(c.coat, 4, 10, 8, 7);
-  r(c.coatDark, 4, 16, 8, 1);
-
-  if (dir === 'up') {
-    r(c.bag, 5, 10, 6, 6);
-    r(c.bagDark, 5, 15, 6, 1);
-    r(c.bagDark, 7, 12, 2, 1);
-    r(c.scarf, 4, 9, 8, 2);
-    r(c.scarfDark, 9, 11, 2, 3);
-    r(c.hair, 4, 1, 8, 8);
-    r(c.hairLight, 6, 2, 4, 1);
-    r(c.hair, 3, 4, 1, 3);
-    r(c.hair, 12, 4, 1, 3);
-    return;
-  }
-
-  // facing down
-  r(c.coatDark, 8, 11, 1, 5); // coat opening
-  r(c.scarf, 4, 9, 8, 2);
-  r(c.scarfDark, 9, 11, 2, 3);
-  r(c.skin, 4, 3, 8, 6);
-  r(c.hair, 4, 1, 8, 3);
-  r(c.hair, 3, 3, 2, 4);
-  r(c.hair, 11, 3, 2, 4);
-  r(c.hair, 5, 4, 3, 1); // fringe
-  r(c.hairLight, 6, 1, 4, 1);
-  r(c.eye, 6, 5, 1, 2);
-  r(c.eye, 9, 5, 1, 2);
-  r(c.blush, 5, 7, 1, 1);
-  r(c.blush, 10, 7, 1, 1);
 }

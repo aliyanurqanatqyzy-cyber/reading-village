@@ -21,13 +21,16 @@
   --color-focus: var(--lamplight);
   --color-backdrop: #1b2238;
 
-  /* Building colours (panel headers will use these) */
-  --building-cabin: #7a4e6d;
-  --building-library: #3f5e7a;
-  --building-bookshelf: #8a5a3b;
-  --building-clock-tower: #4c6b57;
-  --building-observatory: #2f4a6b;
-  --building-post-office: #a8473f;
+  /*
+   * Building colours for panel headers: the roof colours, a little darker
+   * so white heading text keeps a contrast of at least 4.5:1.
+   */
+  --building-cabin: #c2306f;
+  --building-library: #2f63d6;
+  --building-bookshelf: #b8500f;
+  --building-clock-tower: #0f7f64;
+  --building-observatory: #5a4ad6;
+  --building-post-office: #c42a24;
 
   /* Type: Alegreya was designed for long literary texts */
   --font-display: 'Alegreya', Georgia, serif;

@@ -15,6 +15,22 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'game/reset':
       return createInitialState();
 
+    case 'profile/created':
+      return {
+        ...state,
+        profile: {
+          name: action.name,
+          appearance: { ...action.appearance },
+          createdAt: action.createdAt,
+        },
+      };
+
+    case 'profile/updated':
+      return {
+        ...state,
+        profile: { ...state.profile, name: action.name, appearance: { ...action.appearance } },
+      };
+
     case 'world/playerMoved': {
       const { x, y } = action.position;
       const current = state.world.position;

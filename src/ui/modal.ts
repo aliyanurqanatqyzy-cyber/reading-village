@@ -5,6 +5,8 @@ export interface ModalOptions {
   title: string;
   /** Colour of the patterned header, usually a building colour token. */
   accent?: string;
+  /** Extra class for the dialog, for wider layouts. */
+  className?: string;
   onOpen?: () => void;
   onClose?: () => void;
 }
@@ -12,7 +14,9 @@ export interface ModalOptions {
 export interface Modal {
   readonly body: HTMLElement;
   readonly isOpen: boolean;
-  open(): void;
+  /** Open the modal. With dismissible: false there is no close button, and Esc does nothing. */
+  open(options?: { dismissible?: boolean }): void;
+  setTitle(text: string): void;
   close(): void;
   destroy(): void;
 }
@@ -23,7 +27,14 @@ export interface Modal {
  * - Tab and Shift+Tab are kept inside (focus trap)
  * - focus returns to the element that opened it
  */
-export function createModal({ id, title, accent, onOpen, onClose }: ModalOptions): Modal {
+export function createModal({
+  id,
+  title,
+  accent,
+  className,
+  onOpen,
+  onClose,
+}: ModalOptions): Modal {
   const titleId = `${id}-title`;
   const body = el('div', { class: 'modal__body' });
   const closeButton = el(
@@ -31,18 +42,16 @@ export function createModal({ id, title, accent, onOpen, onClose }: ModalOptions
     { type: 'button', class: 'modal__close', 'aria-label': 'Close' },
     '×',
   );
+  const heading = el('h2', { id: titleId, class: 'modal__title' }, title);
   const dialog = el(
     'dialog',
     { id, class: 'modal', 'aria-labelledby': titleId },
-    el(
-      'header',
-      { class: 'modal__header' },
-      el('h2', { id: titleId, class: 'modal__title' }, title),
-      closeButton,
-    ),
+    el('header', { class: 'modal__header' }, heading, closeButton),
     body,
   );
   if (accent) dialog.style.setProperty('--modal-accent', accent);
+  if (className) dialog.classList.add(className);
+  let dismissible = true;
   document.body.append(dialog);
 
   let opener: HTMLElement | null = null;
@@ -64,7 +73,12 @@ export function createModal({ id, title, accent, onOpen, onClose }: ModalOptions
 
   // A click on the dimmed backdrop (the dialog element itself) closes the modal
   function onClick(event: MouseEvent) {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && dismissible) dialog.close();
+  }
+
+  // Esc fires "cancel" first; stopping it keeps a required modal open
+  function onCancel(event: Event) {
+    if (!dismissible) event.preventDefault();
   }
 
   function onDialogClose() {
@@ -77,14 +91,17 @@ export function createModal({ id, title, accent, onOpen, onClose }: ModalOptions
   dialog.addEventListener('keydown', onKeyDown);
   dialog.addEventListener('click', onClick);
   dialog.addEventListener('close', onDialogClose);
+  dialog.addEventListener('cancel', onCancel);
 
   return {
     body,
     get isOpen() {
       return dialog.open;
     },
-    open() {
+    open(options = {}) {
       if (dialog.open) return;
+      dismissible = options.dismissible ?? true;
+      closeButton.hidden = !dismissible;
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.showModal();
       onOpen?.();
@@ -93,10 +110,14 @@ export function createModal({ id, title, accent, onOpen, onClose }: ModalOptions
     close() {
       if (dialog.open) dialog.close();
     },
+    setTitle(text) {
+      heading.textContent = text;
+    },
     destroy() {
       dialog.removeEventListener('keydown', onKeyDown);
       dialog.removeEventListener('click', onClick);
       dialog.removeEventListener('close', onDialogClose);
+      dialog.removeEventListener('cancel', onCancel);
       dialog.remove();
     },
   };
