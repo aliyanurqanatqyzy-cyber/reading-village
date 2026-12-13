@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Reading Village: a cozy pixel village you can walk around, and a reading tracker for the books you read."
+    />
+    <meta name="theme-color" content="#23334F" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Reading Village</title>
+  </head>
+  <body>
+    <main class="stage">
+      <h1 class="visually-hidden">Reading Village</h1>
+      <canvas
+        id="game"
+        class="stage__canvas"
+        role="img"
+        aria-label="A small pixel village with houses, lamp posts, trees and a lake. Use the arrow keys or W A S D to walk."
+      ></canvas>
+
+      <aside class="controls-card" aria-labelledby="controls-title">
+        <h2 id="controls-title" class="controls-card__title">How to move</h2>
+        <dl class="controls-card__list">
+          <div>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dt>
+            <dd>Walk</dd>
+          </div>
+          <div>
+            <dt><kbd>Shift</kbd></dt>
+            <dd>Run</dd>
+          </div>
+        </dl>
+      </aside>
+
+      <output class="fps" id="fps" hidden></output>
+    </main>
+
+    <noscript>
+      <p class="noscript">Reading Village needs JavaScript to draw the village.</p>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,717 @@
+/**
+ * All game art is drawn here with plain rectangles, once, into off-screen canvases.
+ * During the game we only copy these finished images, which is very fast.
+ */
+import { TILE, WORLD_W, WORLD_H } from './constants.js';
+import { T } from './map.js';
+import { hashCell } from './random.js';
+
+// ---------------------------------------------------------------------------
+// Drawing helpers
+// ---------------------------------------------------------------------------
+
+export function makeCanvas(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  return { canvas, ctx };
+}
+
+function rect(ctx, color, x, y, w = 1, h = 1) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+/** Pixel-perfect filled circle. */
+function disc(ctx, color, cx, cy, r) {
+  for (let y = -r; y <= r; y++) {
+    const half = Math.round(Math.sqrt(r * r - y * y));
+    rect(ctx, color, cx - half, cy + y, half * 2 + 1, 1);
+  }
+}
+
+/** Pixel-perfect filled ellipse. */
+function oval(ctx, color, cx, cy, rx, ry) {
+  for (let y = -ry; y <= ry; y++) {
+    const half = Math.round(rx * Math.sqrt(1 - (y / (ry + 0.5)) ** 2));
+    rect(ctx, color, cx - half, cy + y, half * 2 + 1, 1);
+  }
+}
+
+/** Lighten (amount > 0) or darken (amount < 0) a #rrggbb colour. */
+export function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (shift) => {
+    const v = (n >> shift) & 255;
+    const out = amount >= 0 ? v + (255 - v) * amount : v * (1 + amount);
+    return Math.round(out).toString(16).padStart(2, '0');
+  };
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
+
+/**
+ * A sprite is a canvas plus an anchor point. The anchor is where the sprite "stands"
+ * (usually bottom centre), so drawing at an entity's feet position just works.
+ */
+function sprite(canvas, anchorX, anchorY) {
+  return { canvas, anchorX, anchorY, width: canvas.width, height: canvas.height };
+}
+
+// ---------------------------------------------------------------------------
+// Ground layer (drawn once for the whole map)
+// ---------------------------------------------------------------------------
+
+export function buildGround(map, p) {
+  const { canvas, ctx } = makeCanvas(WORLD_W, WORLD_H);
+
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      const x = c * TILE;
+      const y = r * TILE;
+      switch (map.tileAt(c, r)) {
+        case T.GRASS:
+          drawGrass(ctx, p, x, y, c, r);
+          break;
+        case T.PATH:
+          drawStones(ctx, p, x, y, c, r, p.stone, 0);
+          break;
+        case T.PLAZA:
+          drawStones(ctx, p, x, y, c, r, p.plaza, 1);
+          break;
+        case T.SAND:
+          drawSand(ctx, p, x, y, c, r);
+          break;
+        case T.WATER:
+          drawWater(ctx, p, x, y, c, r);
+          break;
+      }
+    }
+  }
+
+  // Soft grass edges overlapping the paths make the ground feel hand-made
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      const type = map.tileAt(c, r);
+      if (type === T.PATH || type === T.PLAZA) drawPathEdges(ctx, map, p, c, r);
+    }
+  }
+
+  for (const fence of map.fences) drawFence(ctx, p, fence.col * TILE, fence.row * TILE);
+  for (const item of map.lowProps) {
+    const x = item.col * TILE;
+    const y = item.row * TILE;
+    if (item.kind === 'bench') drawBench(ctx, p, x, y);
+    if (item.kind === 'campfire') drawCampfire(ctx, p, x, y);
+  }
+
+  return canvas;
+}
+
+function drawGrass(ctx, p, x, y, c, r) {
+  rect(ctx, p.grass, x, y, TILE, TILE);
+  for (let k = 0; k < 4; k++) {
+    const gx = x + Math.floor(hashCell(c, r, k) * 15);
+    const gy = y + Math.floor(hashCell(c, r, k + 10) * 14);
+    rect(ctx, p.grassDetail[k % p.grassDetail.length], gx, gy, 1, p.snowy ? 1 : 2);
+  }
+
+  const roll = hashCell(c, r, 99);
+  if (p.snowy && roll < 0.05) {
+    // a little snow drift with a sparkle
+    rect(ctx, p.snow, x + 4, y + 9, 7, 2);
+    rect(ctx, p.snow, x + 5, y + 8, 4, 1);
+    rect(ctx, p.snowShade, x + 4, y + 11, 7, 1);
+  } else if (p.flowers.length && roll < 0.06) {
+    const color = p.flowers[Math.floor(hashCell(c, r, 7) * p.flowers.length)];
+    const fx = x + 4 + Math.floor(hashCell(c, r, 3) * 7);
+    const fy = y + 4 + Math.floor(hashCell(c, r, 4) * 7);
+    rect(ctx, p.grassDetail[2], fx + 1, fy + 2, 1, 2);
+    rect(ctx, color, fx, fy + 1, 3, 1);
+    rect(ctx, color, fx + 1, fy, 1, 3);
+    rect(ctx, p.lamplight, fx + 1, fy + 1);
+  }
+}
+
+/** Cobblestones: a staggered 2×2 grid of rounded stones with light and shadow. */
+function drawStones(ctx, p, x, y, c, r, colors, style) {
+  rect(ctx, p.pathGap, x, y, TILE, TILE);
+  const size = style === 1 ? 7 : 6;
+  // Clip to this tile so stones that stick out do not paint over neighbours
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, TILE, TILE);
+  ctx.clip();
+  for (let sr = 0; sr < 2; sr++) {
+    const offset = (r * 2 + sr) % 2 === 0 ? 0 : 4;
+    for (let sc = -1; sc < 2; sc++) {
+      const sx = x + sc * 8 + offset + 1;
+      const sy = y + sr * 8 + 1;
+      const color = colors[Math.floor(hashCell(c * 3 + sc, r * 2 + sr, style) * colors.length)];
+      rect(ctx, color, sx, sy + 1, size, size - 2); // rounded stone: two overlapping rectangles
+      rect(ctx, color, sx + 1, sy, size - 2, size);
+      rect(ctx, p.stoneLight, sx + 1, sy, 3, 1);
+      rect(ctx, p.stoneDark, sx + 1, sy + size - 1, size - 2, 1);
+    }
+  }
+  ctx.restore();
+  if (p.snowy && hashCell(c, r, 42) < 0.25) {
+    rect(ctx, p.snow, x + 2 + Math.floor(hashCell(c, r, 43) * 10), y + 7, 3, 1);
+  }
+}
+
+function drawPathEdges(ctx, map, p, c, r) {
+  const x = c * TILE;
+  const y = r * TILE;
+  const edge = p.snowy ? p.snow : p.grass;
+  const isGrass = (cc, rr) => map.tileAt(cc, rr) === T.GRASS;
+  for (let i = 0; i < TILE; i++) {
+    const bump = hashCell(c * TILE + i, r, 5) < 0.45 ? 2 : 1;
+    if (isGrass(c, r - 1)) rect(ctx, edge, x + i, y, 1, bump);
+    if (isGrass(c, r + 1)) rect(ctx, edge, x + i, y + TILE - bump, 1, bump);
+    if (isGrass(c - 1, r)) rect(ctx, edge, x, y + i, bump, 1);
+    if (isGrass(c + 1, r)) rect(ctx, edge, x + TILE - bump, y + i, bump, 1);
+  }
+}
+
+function drawSand(ctx, p, x, y, c, r) {
+  rect(ctx, p.sand, x, y, TILE, TILE);
+  for (let k = 0; k < 3; k++) {
+    rect(
+      ctx,
+      p.sandDetail,
+      x + Math.floor(hashCell(c, r, k) * 15),
+      y + Math.floor(hashCell(c, r, k + 5) * 15),
+    );
+  }
+  if (r === 37) rect(ctx, p.sandWet, x, y + 12, TILE, 4); // wet sand next to the water
+  if (p.snowy && hashCell(c, r, 77) < 0.12) {
+    // an uneven patch of snow
+    const sx = x + 2 + Math.floor(hashCell(c, r, 78) * 8);
+    const sy = y + 3 + Math.floor(hashCell(c, r, 79) * 8);
+    rect(ctx, p.snow, sx, sy, 5, 1);
+    rect(ctx, p.snow, sx + 1, sy - 1, 2, 1);
+    rect(ctx, p.snowShade, sx, sy + 1, 5, 1);
+  }
+}
+
+function drawWater(ctx, p, x, y, c, r) {
+  rect(ctx, r > 40 ? p.waterDark : p.water, x, y, TILE, TILE);
+  if (hashCell(c, r, 1) < 0.5) {
+    const wx = x + Math.floor(hashCell(c, r, 2) * 10);
+    const wy = y + Math.floor(hashCell(c, r, 3) * 13);
+    rect(ctx, p.waterLight, wx, wy, 4, 1);
+  }
+  if (r === 38) {
+    // foam line along the shore
+    for (let i = 0; i < TILE; i++) {
+      rect(ctx, p.foam, x + i, y, 1, hashCell(c * TILE + i, r, 8) < 0.5 ? 2 : 1);
+    }
+    if (p.snowy) rect(ctx, '#D8E6EC', x, y + 2, TILE, 2); // thin ice
+  }
+}
+
+function drawFence(ctx, p, x, y) {
+  const wood = '#8B6A4E';
+  const dark = '#5E4636';
+  rect(ctx, wood, x, y + 6, TILE, 2);
+  rect(ctx, wood, x, y + 10, TILE, 2);
+  rect(ctx, dark, x, y + 8, TILE, 1);
+  rect(ctx, dark, x, y + 12, TILE, 1);
+  for (const px of [2, 11]) {
+    rect(ctx, wood, x + px, y + 3, 3, 11);
+    rect(ctx, dark, x + px + 2, y + 3, 1, 11);
+    if (p.snowy) rect(ctx, p.snow, x + px, y + 2, 3, 2);
+  }
+}
+
+function drawBench(ctx, p, x, y) {
+  const wood = '#9A6B45';
+  const dark = '#6B4A35';
+  rect(ctx, p.shadow, x + 1, y + 13, 14, 2);
+  rect(ctx, p.metal, x + 2, y + 9, 2, 5);
+  rect(ctx, p.metal, x + 12, y + 9, 2, 5);
+  rect(ctx, wood, x + 1, y + 4, 14, 2);
+  rect(ctx, wood, x + 1, y + 8, 14, 3);
+  rect(ctx, dark, x + 1, y + 6, 14, 1);
+  rect(ctx, dark, x + 1, y + 11, 14, 1);
+  if (p.snowy) rect(ctx, p.snow, x + 2, y + 8, 6, 1);
+}
+
+function drawCampfire(ctx, p, x, y) {
+  const cx = x + 8;
+  const cy = y + 9;
+  oval(ctx, p.shadow, cx, cy + 1, 7, 4);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const sx = Math.round(cx + Math.cos(angle) * 6) - 1;
+    const sy = Math.round(cy + Math.sin(angle) * 4) - 1;
+    rect(ctx, i % 2 ? p.stone[0] : p.stone[2], sx, sy, 3, 2);
+    rect(ctx, p.stoneLight, sx, sy, 2, 1);
+  }
+  rect(ctx, '#6B4A35', cx - 4, cy - 1, 8, 2);
+  rect(ctx, '#523829', cx - 1, cy - 3, 2, 6);
+  rect(ctx, '#3A2A22', cx - 2, cy, 4, 1); // ash; the flame is animated later
+}
+
+// ---------------------------------------------------------------------------
+// Tall props
+// ---------------------------------------------------------------------------
+
+export function buildPine(p) {
+  const { canvas, ctx } = makeCanvas(24, 34);
+  const cx = 12;
+  oval(ctx, p.shadow, cx, 31, 8, 2);
+  rect(ctx, p.trunk, cx - 2, 25, 4, 7);
+  rect(ctx, p.trunkDark, cx + 1, 25, 1, 7);
+
+  const tiers = [
+    [3, 12, 5],
+    [8, 19, 8],
+    [14, 27, 11],
+  ];
+  for (const [top, bottom, maxHalf] of tiers) {
+    for (let y = top; y <= bottom; y++) {
+      const t = (y - top) / (bottom - top);
+      const half = Math.max(1, Math.round(t * maxHalf));
+      rect(ctx, p.leaf, cx - half, y, half * 2, 1);
+      rect(ctx, p.leafDark, cx + 1, y, half - 1, 1);
+      if (t > 0.2 && t < 0.7) rect(ctx, p.leafLight, cx - half, y, 1, 1);
+      if (p.snowy && t > 0.15 && t < 0.45) rect(ctx, p.snow, cx - half, y, half + 1, 1);
+    }
+    rect(ctx, p.leafDark, cx - maxHalf, bottom, maxHalf * 2, 1);
+    if (p.snowy) rect(ctx, p.snow, cx - maxHalf + 1, bottom - 1, maxHalf, 1);
+  }
+  rect(ctx, p.snowy ? p.snow : p.leafDark, cx - 1, 2, 2, 2);
+  return sprite(canvas, cx, 31);
+}
+
+export function buildRoundTree(p) {
+  const { canvas, ctx } = makeCanvas(26, 32);
+  const cx = 13;
+  oval(ctx, p.shadow, cx, 29, 9, 2);
+  rect(ctx, p.trunk, cx - 2, 18, 4, 12);
+  rect(ctx, p.trunkDark, cx + 1, 18, 1, 12);
+  rect(ctx, p.trunk, cx - 4, 22, 2, 1);
+  disc(ctx, p.roundLeafDark, cx, 12, 11);
+  disc(ctx, p.roundLeaf, cx - 1, 11, 10);
+  disc(ctx, p.roundLeafLight, cx - 4, 7, 4);
+  disc(ctx, p.roundLeaf, cx - 2, 9, 3);
+  // small clusters of shadow for texture
+  for (const [dx, dy] of [
+    [4, 3],
+    [6, 8],
+    [-6, 6],
+    [2, 14],
+    [-3, 15],
+    [7, 13],
+  ]) {
+    rect(ctx, p.roundLeafDark, cx + dx, 11 + dy - 6, 2, 1);
+  }
+  return sprite(canvas, cx, 29);
+}
+
+export function buildLamp(p) {
+  const { canvas, ctx } = makeCanvas(9, 27);
+  oval(ctx, p.shadow, 4, 25, 4, 1);
+  rect(ctx, p.metal, 2, 23, 5, 3);
+  rect(ctx, p.metal, 3, 9, 2, 15);
+  rect(ctx, p.metalLight, 3, 9, 1, 15);
+  rect(ctx, p.metal, 1, 8, 7, 1);
+  rect(ctx, p.metal, 1, 1, 7, 7);
+  rect(ctx, '#E9DFC2', 2, 2, 5, 5); // glass; it glows at night in a later step
+  rect(ctx, '#FFF6DC', 2, 2, 2, 2);
+  rect(ctx, p.metal, 2, 0, 5, 1);
+  rect(ctx, p.metal, 4, 2, 1, 5);
+  if (p.snowy) rect(ctx, p.snow, 1, 0, 7, 1);
+  return sprite(canvas, 4, 25);
+}
+
+export function buildSnowman(p) {
+  const { canvas, ctx } = makeCanvas(16, 22);
+  oval(ctx, p.shadow, 8, 20, 7, 1);
+  disc(ctx, p.snowShade, 8, 14, 6);
+  disc(ctx, p.snow, 7, 13, 5);
+  disc(ctx, p.snowShade, 8, 6, 4);
+  disc(ctx, p.snow, 7, 5, 3);
+  rect(ctx, p.ink, 6, 5);
+  rect(ctx, p.ink, 9, 5);
+  rect(ctx, '#E0893A', 8, 6, 3, 1); // carrot nose
+  rect(ctx, '#7A4E6D', 3, 9, 10, 2); // plum scarf
+  rect(ctx, '#7A4E6D', 10, 11, 2, 3);
+  rect(ctx, p.ink, 8, 13);
+  rect(ctx, p.ink, 8, 16);
+  rect(ctx, p.trunk, 0, 11, 3, 1);
+  rect(ctx, p.trunk, 13, 10, 3, 1);
+  rect(ctx, p.ink, 4, 1, 8, 1); // hat brim
+  rect(ctx, p.ink, 5, 0, 6, 1);
+  return sprite(canvas, 8, 20);
+}
+
+export function buildLighthouse(p) {
+  const { canvas, ctx } = makeCanvas(48, 100);
+  const cx = 24;
+  const red = '#A8473F';
+  const white = '#EEF0E6';
+  // rocky base
+  oval(ctx, p.stoneDark, cx, 93, 22, 6);
+  oval(ctx, p.stone[0], cx - 1, 91, 20, 5);
+  for (const [x, y] of [
+    [8, 90],
+    [36, 92],
+    [16, 95],
+    [30, 88],
+  ])
+    rect(ctx, p.stoneLight, x, y, 4, 1);
+  // tapered striped tower
+  for (let y = 22; y <= 88; y++) {
+    const t = (y - 22) / 66;
+    const half = Math.round(7 + t * 4);
+    const band = Math.floor((y - 22) / 11) % 2 === 0;
+    rect(ctx, band ? white : red, cx - half, y, half * 2, 1);
+    rect(ctx, band ? '#C9CDC3' : '#86362F', cx + half - 3, y, 3, 1);
+  }
+  rect(ctx, p.door, cx - 3, 78, 6, 10);
+  rect(ctx, p.glass, cx - 2, 44, 4, 5);
+  rect(ctx, p.glass, cx - 2, 62, 4, 5);
+  // gallery and lantern room
+  rect(ctx, p.metal, cx - 11, 20, 22, 3);
+  rect(ctx, p.metal, cx - 11, 16, 1, 4);
+  rect(ctx, p.metal, cx + 10, 16, 1, 4);
+  rect(ctx, p.metal, cx - 6, 9, 12, 11);
+  rect(ctx, '#F6E7B5', cx - 5, 10, 10, 9);
+  rect(ctx, p.metal, cx - 1, 10, 2, 9);
+  for (let y = 2; y <= 9; y++) {
+    const half = Math.round(((y - 2) / 7) * 7);
+    rect(ctx, red, cx - half, y, half * 2 + 1, 1);
+  }
+  if (p.snowy) {
+    rect(ctx, p.snow, cx - 3, 3, 6, 2);
+    rect(ctx, p.snow, cx - 11, 19, 22, 1);
+  }
+  return sprite(canvas, cx, 93);
+}
+
+// ---------------------------------------------------------------------------
+// Buildings
+// ---------------------------------------------------------------------------
+
+/**
+ * Draws one building. Returns the sprite plus the positions of windows and chimney
+ * (relative to the sprite), which the lighting and smoke will use later.
+ */
+export function buildHouse(b, p) {
+  const W = b.w * TILE;
+  const footH = b.h * TILE;
+  const extraTop = b.style === 'tower' ? 26 : b.style === 'dome' ? 10 : 12;
+  const over = 2;
+  const { canvas, ctx } = makeCanvas(W + over * 2, footH + extraTop);
+  const left = over;
+  const right = over + W;
+  const bottom = canvas.height;
+  const wallH = b.style === 'tower' ? footH - 2 : Math.round(footH * 0.5);
+  const wallTop = bottom - wallH;
+  const windows = [];
+  let chimney = null;
+
+  // Ground shadow on the right side gives a sense of volume
+  rect(ctx, p.shadow, right - 2, wallTop + 4, 2, wallH - 4);
+
+  // Walls: planks for houses, stone blocks for the tower
+  const wallDark = shade(b.wall, -0.12);
+  rect(ctx, b.wall, left, wallTop, W, wallH);
+  if (b.style === 'tower') {
+    for (let y = wallTop + 5; y < bottom - 3; y += 6) {
+      rect(ctx, wallDark, left, y, W, 1);
+      const shift = ((y - wallTop) / 6) % 2 ? 0 : 6;
+      for (let x = left + shift; x < right; x += 12) rect(ctx, wallDark, x, y - 5, 1, 5);
+    }
+  } else {
+    for (let y = wallTop + 4; y < bottom - 3; y += 4)
+      rect(ctx, shade(b.wall, -0.06), left, y, W, 1);
+    rect(ctx, p.timber, left, wallTop, 2, wallH);
+    rect(ctx, p.timber, right - 2, wallTop, 2, wallH);
+  }
+  rect(ctx, p.foundation, left, bottom - 4, W, 4);
+  rect(ctx, p.foundationDark, left, bottom - 1, W, 1);
+
+  // Roof
+  if (b.style === 'gable')
+    chimney = drawGableRoof(ctx, b, p, left - over, W + over * 2, 4, wallTop);
+  if (b.style === 'tower') drawSpire(ctx, b, p, left, W, wallTop);
+  if (b.style === 'dome') drawDome(ctx, b, p, left, W, wallTop);
+
+  // Door
+  const doorW = 10;
+  const doorH = 14;
+  const dx = left + W / 2 - doorW / 2;
+  const dy = bottom - doorH - 1;
+  rect(ctx, p.timber, dx - 1, dy - 1, doorW + 2, doorH + 1);
+  rect(ctx, p.door, dx, dy, doorW, doorH);
+  rect(ctx, p.doorDark, dx + 3, dy, 1, doorH);
+  rect(ctx, p.doorDark, dx + 6, dy, 1, doorH);
+  rect(ctx, p.timber, dx, dy, 1, 1);
+  rect(ctx, p.timber, dx + doorW - 1, dy, 1, 1);
+  rect(ctx, p.lamplight, dx + 8, dy + 8);
+  rect(ctx, p.foundationDark, dx - 1, bottom - 1, doorW + 2, 1);
+
+  // Windows on both sides of the door
+  const winW = 10;
+  const winH = 9;
+  const winY = b.style === 'tower' ? bottom - 30 : wallTop + Math.floor((wallH - winH) / 2) - 2;
+  const sideSpace = (W - doorW) / 2 - 6;
+  const perSide = Math.max(1, Math.floor(sideSpace / 24));
+  for (let i = 0; i < perSide; i++) {
+    const step = sideSpace / perSide;
+    const offset = Math.round(4 + step * i + (step - winW) / 2);
+    for (const wx of [left + offset, right - offset - winW]) {
+      drawWindow(ctx, p, wx, winY, winW, winH);
+      windows.push({ x: wx + 1, y: winY + 1, w: winW - 2, h: winH - 2 });
+      if (p.snowy) rect(ctx, p.snow, wx - 1, winY + winH, winW + 2, 1);
+      else if (p.flowers.length && b.style !== 'tower') {
+        rect(ctx, p.door, wx - 1, winY + winH, winW + 2, 2);
+        for (let f = 0; f < 4; f++)
+          rect(ctx, p.flowers[f % p.flowers.length], wx + 1 + f * 2, winY + winH - 1);
+      }
+    }
+  }
+
+  // A small hanging sign in the building's colour, next to the door
+  rect(ctx, p.timber, dx + doorW + 3, dy - 2, 6, 1);
+  rect(ctx, p.timber, dx + doorW + 4, dy - 1, 1, 2);
+  rect(ctx, b.roof, dx + doorW + 3, dy + 1, 6, 5);
+  rect(ctx, p.lamplight, dx + doorW + 5, dy + 3, 2, 1);
+
+  return {
+    sprite: sprite(canvas, over, extraTop), // anchor = top-left corner of the footprint
+    windows,
+    chimney,
+  };
+}
+
+function drawWindow(ctx, p, x, y, w, h) {
+  rect(ctx, p.timber, x, y, w, h);
+  rect(ctx, p.glass, x + 1, y + 1, w - 2, h - 2);
+  rect(ctx, p.glassLight, x + 1, y + 1, 3, 2);
+  rect(ctx, p.timber, x + Math.floor(w / 2), y + 1, 1, h - 2);
+  rect(ctx, p.timber, x + 1, y + Math.floor(h / 2), w - 2, 1);
+}
+
+function drawGableRoof(ctx, b, p, x0, w, top, bottom) {
+  const dark = shade(b.roof, -0.25);
+  const light = shade(b.roof, 0.18);
+  const height = bottom - top;
+
+  // Chimney first, so the roof edge overlaps its base
+  const chimneyX = x0 + Math.round(w * 0.7);
+  rect(ctx, p.foundationDark, chimneyX, 0, 8, 12);
+  rect(ctx, p.foundation, chimneyX, 0, 6, 12);
+  rect(ctx, p.metal, chimneyX - 1, 0, 10, 2);
+  if (p.snowy) rect(ctx, p.snow, chimneyX - 1, 0, 10, 1);
+
+  for (let y = 0; y < height; y++) {
+    const inset = Math.max(0, 3 - y);
+    const band = y % 5 === 4;
+    rect(ctx, band ? dark : b.roof, x0 + inset, top + y, w - inset * 2, 1);
+  }
+  // shingle joints, staggered in every row of tiles
+  for (let y = 0; y < height - 1; y += 5) {
+    const shift = (y / 5) % 2 ? 3 : 0;
+    for (let x = x0 + 3 + shift; x < x0 + w - 3; x += 7) rect(ctx, dark, x, top + y + 1, 1, 3);
+  }
+  rect(ctx, light, x0 + 4, top, w - 8, 1);
+  rect(ctx, shade(b.roof, -0.4), x0, bottom - 1, w, 1);
+  rect(ctx, p.shadow, x0 + 2, bottom, w - 4, 2);
+
+  if (p.snowy) {
+    const snowRows = Math.round(height * 0.5);
+    for (let y = 0; y < snowRows; y++) {
+      const inset = Math.max(0, 3 - y);
+      rect(ctx, y % 5 === 4 ? p.snowShade : p.snow, x0 + inset, top + y, w - inset * 2, 1);
+    }
+    for (let x = x0 + 1; x < x0 + w - 1; x += 2) {
+      const drip = 1 + Math.floor(hashCell(x, b.col, 3) * 3);
+      rect(ctx, p.snow, x, top + snowRows, 2, drip);
+    }
+  }
+
+  return { x: chimneyX + 3, y: 0 };
+}
+
+function drawSpire(ctx, b, p, left, w, wallTop) {
+  const dark = shade(b.roof, -0.25);
+  const cx = left + w / 2;
+  for (let y = 0; y < wallTop; y++) {
+    const half = Math.round(2 + (y / wallTop) * (w / 2 + 1));
+    rect(ctx, y % 4 === 3 ? dark : b.roof, cx - half, y, half * 2, 1);
+    rect(ctx, dark, cx, y, half, 1);
+    if (p.snowy && y < wallTop * 0.4) rect(ctx, p.snow, cx - half, y, half, 1);
+  }
+  rect(ctx, p.lamplight, cx - 1, 0, 2, 2); // weather vane tip
+  // Clock face
+  const clockY = wallTop + 16;
+  disc(ctx, p.timber, cx, clockY, 11);
+  disc(ctx, '#EEF0E6', cx, clockY, 10);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    rect(ctx, p.ink, Math.round(cx + Math.cos(a) * 8), Math.round(clockY + Math.sin(a) * 8));
+  }
+  rect(ctx, p.ink, cx, clockY - 7, 1, 7); // minute hand
+  rect(ctx, p.ink, cx, clockY, 5, 1); // hour hand
+  rect(ctx, b.roof, cx - 1, clockY - 1, 3, 3);
+}
+
+function drawDome(ctx, b, p, left, w, wallTop) {
+  const cx = left + w / 2;
+  const base = wallTop - 3;
+  const radius = Math.min(w / 2 - 10, base - 1);
+  const domeColor = '#B9C3CC';
+  rect(ctx, b.roof, left, wallTop - 6, w, 6);
+  rect(ctx, shade(b.roof, -0.3), left, wallTop - 1, w, 1);
+  for (let y = -radius; y <= 0; y++) {
+    const half = Math.round(Math.sqrt(radius * radius - y * y));
+    rect(ctx, domeColor, cx - half, base + y, half * 2, 1);
+    rect(ctx, '#97A3AE', cx + Math.round(half * 0.4), base + y, Math.round(half * 0.6), 1);
+    if (p.snowy && y < -radius * 0.55) rect(ctx, p.snow, cx - half, base + y, half * 2, 1);
+  }
+  for (const k of [-0.6, 0.6]) {
+    for (let y = -radius + 4; y <= 0; y++) {
+      const half = Math.sqrt(radius * radius - y * y);
+      rect(ctx, '#8A96A2', Math.round(cx + half * k), base + y);
+    }
+  }
+  // Telescope slit, with the telescope peeking out
+  rect(ctx, p.ink, cx - 3, base - radius + 3, 6, radius - 3);
+  rect(ctx, p.lamplight, cx - 1, base - radius - 1, 3, 9);
+  rect(ctx, shade(p.lamplight, -0.3), cx + 1, base - radius - 1, 1, 9);
+}
+
+// ---------------------------------------------------------------------------
+// Player
+// ---------------------------------------------------------------------------
+
+const PLAYER = {
+  hair: '#4A3428',
+  hairLight: '#6A4B39',
+  skin: '#EBC29B',
+  blush: '#E39A9A',
+  coat: '#3A5683',
+  coatDark: '#2B4166',
+  scarf: '#F2B84B',
+  scarfDark: '#C98E2A',
+  pants: '#2F2B3A',
+  boots: '#5A3B2E',
+  eye: '#23334F',
+  bag: '#8A5A3B',
+  bagDark: '#6B4530',
+};
+
+export const PLAYER_DIRECTIONS = ['down', 'up', 'left', 'right'];
+
+/**
+ * Builds 4 walk frames for each direction. Frame 0 and 2 = standing, 1 and 3 = steps.
+ * @returns {Record<string, ReturnType<typeof sprite>[]>}
+ */
+export function buildPlayerFrames() {
+  const frames = { down: [], up: [], left: [], right: [] };
+  for (let f = 0; f < 4; f++) {
+    for (const dir of ['down', 'up', 'right']) {
+      const { canvas, ctx } = makeCanvas(16, 22);
+      drawPlayer(ctx, dir, f);
+      frames[dir].push(sprite(canvas, 8, 21));
+    }
+    // Left is a mirror image of right
+    const { canvas, ctx } = makeCanvas(16, 22);
+    ctx.translate(16, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(frames.right[f].canvas, 0, 0);
+    frames.left.push(sprite(canvas, 8, 21));
+  }
+  return frames;
+}
+
+function drawPlayer(ctx, dir, frame) {
+  const c = PLAYER;
+  const stepping = frame % 2 === 1;
+  const lift = frame === 1 ? 'left' : frame === 3 ? 'right' : null;
+  const bob = stepping ? 1 : 0; // body dips slightly on each step
+  const r = (color, x, y, w, h) => rect(ctx, color, x, y + bob, w, h);
+
+  // Shadow on the ground
+  oval(ctx, 'rgba(35, 51, 79, 0.28)', 8, 20, 5, 1);
+
+  if (dir === 'right') {
+    // legs: front and back leg swing horizontally
+    const front = lift === 'left' ? 2 : lift === 'right' ? -1 : 0;
+    rect(ctx, c.pants, 6 - front, 16, 2, 3);
+    rect(ctx, c.boots, 6 - front, 19, 3, 2);
+    rect(ctx, c.pants, 8 + front, 16, 2, 3);
+    rect(ctx, c.boots, 8 + front, 19, 3, 2);
+    // backpack, body, arm
+    r(c.bag, 3, 10, 3, 6);
+    r(c.bagDark, 3, 15, 3, 1);
+    r(c.coat, 5, 10, 6, 7);
+    r(c.coatDark, 5, 16, 6, 1);
+    r(c.coatDark, 8, 11 + (stepping ? 1 : 0), 2, 4);
+    r(c.skin, 8, 15 + (stepping ? 1 : 0), 2, 1);
+    // scarf with a tail blowing back
+    r(c.scarf, 5, 9, 7, 2);
+    r(c.scarfDark, 4, 10, 2, 3);
+    // head in profile
+    r(c.skin, 6, 3, 6, 6);
+    r(c.hair, 5, 1, 7, 3);
+    r(c.hair, 5, 3, 3, 4);
+    r(c.hairLight, 7, 1, 3, 1);
+    r(c.eye, 10, 5, 1, 2);
+    r(c.blush, 10, 7, 1, 1);
+    return;
+  }
+
+  // legs for front and back views
+  const leftLeg = lift === 'left' ? 2 : 3;
+  const rightLeg = lift === 'right' ? 2 : 3;
+  rect(ctx, c.pants, 5, 16, 2, leftLeg);
+  rect(ctx, c.boots, 5, 16 + leftLeg, 2, 2);
+  rect(ctx, c.pants, 9, 16, 2, rightLeg);
+  rect(ctx, c.boots, 9, 16 + rightLeg, 2, 2);
+
+  // arms swing opposite to the legs
+  const leftArm = lift === 'right' ? 1 : 0;
+  const rightArm = lift === 'left' ? 1 : 0;
+  r(c.coatDark, 3, 10 + leftArm, 2, 5);
+  r(c.skin, 3, 15 + leftArm, 2, 1);
+  r(c.coatDark, 11, 10 + rightArm, 2, 5);
+  r(c.skin, 11, 15 + rightArm, 2, 1);
+
+  r(c.coat, 4, 10, 8, 7);
+  r(c.coatDark, 4, 16, 8, 1);
+
+  if (dir === 'up') {
+    r(c.bag, 5, 10, 6, 6);
+    r(c.bagDark, 5, 15, 6, 1);
+    r(c.bagDark, 7, 12, 2, 1);
+    r(c.scarf, 4, 9, 8, 2);
+    r(c.scarfDark, 9, 11, 2, 3);
+    r(c.hair, 4, 1, 8, 8);
+    r(c.hairLight, 6, 2, 4, 1);
+    r(c.hair, 3, 4, 1, 3);
+    r(c.hair, 12, 4, 1, 3);
+    return;
+  }
+
+  // facing down
+  r(c.coatDark, 8, 11, 1, 5); // coat opening
+  r(c.scarf, 4, 9, 8, 2);
+  r(c.scarfDark, 9, 11, 2, 3);
+  r(c.skin, 4, 3, 8, 6);
+  r(c.hair, 4, 1, 8, 3);
+  r(c.hair, 3, 3, 2, 4);
+  r(c.hair, 11, 3, 2, 4);
+  r(c.hair, 5, 4, 3, 1); // fringe
+  r(c.hairLight, 6, 1, 4, 1);
+  r(c.eye, 6, 5, 1, 2);
+  r(c.eye, 9, 5, 1, 2);
+  r(c.blush, 5, 7, 1, 1);
+  r(c.blush, 10, 7, 1, 1);
+}

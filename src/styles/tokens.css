@@ -1,0 +1,50 @@
+/*
+ * Design tokens. Every UI colour comes from here.
+ * The night theme (added later) only overrides these variables.
+ */
+:root {
+  /* Base palette */
+  --moss: #6e8b5a;
+  --stone: #b4ae9f;
+  --plum: #7a4e6d;
+  --ink: #23334f;
+  --lamplight: #f2b84b;
+  --paper: #e9ede4;
+
+  /* Roles */
+  --color-text: var(--ink);
+  --color-text-muted: #4f5d73;
+  --color-surface: var(--paper);
+  --color-surface-raised: #f6f8f2;
+  --color-border: #c7cdc0;
+  --color-accent: var(--plum);
+  --color-focus: var(--lamplight);
+  --color-backdrop: #1b2238;
+
+  /* Building colours (panel headers will use these) */
+  --building-cabin: #7a4e6d;
+  --building-library: #3f5e7a;
+  --building-bookshelf: #8a5a3b;
+  --building-clock-tower: #4c6b57;
+  --building-observatory: #2f4a6b;
+  --building-post-office: #a8473f;
+
+  /* Type: Alegreya was designed for long literary texts */
+  --font-display: 'Alegreya', Georgia, serif;
+  --font-ui: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+
+  /* Shape and space */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+
+  --shadow-card: 0 2px 0 rgba(35, 51, 79, 0.18), 0 8px 24px rgba(27, 34, 56, 0.22);
+}
