@@ -2,6 +2,7 @@ import type { Action } from './actions.js';
 import { createInitialState } from './initial-state.js';
 import { clampPages } from './rules/books.js';
 import { REWARDS, addReward } from './rules/xp.js';
+import { dayKey } from './rules/books.js';
 import type { Book, GameState } from './types.js';
 
 /** Gives the finish-a-book reward when a book has just moved to the shelf. */
@@ -73,8 +74,9 @@ export function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         books: state.books.filter((b) => b.id !== action.id),
-        // Forget its reading log too, so stats stay honest
+        // Forget its reading log and notes too, so stats stay honest
         readingLog: state.readingLog.filter((e) => e.bookId !== action.id),
+        notes: state.notes.filter((n) => n.bookId !== action.id),
       };
 
     case 'books/started':
@@ -175,6 +177,56 @@ export function reducer(state: GameState, action: Action): GameState {
             { id: action.id, period: action.period, claimedAt: action.claimedAt },
           ],
         },
+      };
+    }
+
+    case 'shop/bought': {
+      const { owned } = state.inventory;
+      if (owned.includes(action.itemId) || action.price < 0 || state.progress.coins < action.price)
+        return state;
+      return {
+        ...state,
+        progress: { ...state.progress, coins: state.progress.coins - action.price },
+        inventory: { ...state.inventory, owned: [...owned, action.itemId] },
+      };
+    }
+
+    case 'shop/equipped':
+      if (action.itemId && !state.inventory.owned.includes(action.itemId)) return state;
+      return { ...state, inventory: { ...state.inventory, [action.slot]: action.itemId } };
+
+    case 'shop/themeChosen':
+      if (action.itemId !== 'theme-paper' && !state.inventory.owned.includes(action.itemId))
+        return state;
+      return { ...state, inventory: { ...state.inventory, theme: action.itemId } };
+
+    case 'notes/added': {
+      if (!state.books.some((b) => b.id === action.note.bookId)) return state;
+      // Notes earn a reward, up to a daily limit so the reward stays meaningful
+      const today = dayKey(new Date(action.note.createdAt));
+      const rewardedToday = state.notes.filter(
+        (n) => dayKey(new Date(n.createdAt)) === today,
+      ).length;
+      const progress =
+        rewardedToday < REWARDS.notesPerDay
+          ? addReward(state.progress, REWARDS.note.xp, REWARDS.note.coins)
+          : state.progress;
+      return { ...state, progress, notes: [...state.notes, action.note] };
+    }
+
+    case 'notes/removed':
+      return { ...state, notes: state.notes.filter((n) => n.id !== action.id) };
+
+    case 'achievements/unlocked': {
+      const known = new Set(state.achievements.map((a) => a.id));
+      const fresh = action.ids.filter((id) => !known.has(id));
+      if (!fresh.length) return state;
+      return {
+        ...state,
+        achievements: [
+          ...state.achievements,
+          ...fresh.map((id) => ({ id, unlockedAt: action.at })),
+        ],
       };
     }
 

@@ -1,4 +1,5 @@
 import type { Appearance, CharacterStyle } from '../core/types.js';
+import { SHOP_ITEMS } from './shop.js';
 
 /** A choice in the character creator. `name` is read out by screen readers. */
 export interface Option<T extends string = string> {
@@ -46,6 +47,13 @@ export const OUTFIT_COLORS: readonly Option[] = [
   { id: '#F4F1F8', name: 'Snow white' },
 ];
 
+/** Extra outfit colours from the market stall. Shown locked until bought. */
+export const SHOP_OUTFIT_COLORS: ReadonlyArray<Option & { itemId: string }> = SHOP_ITEMS.filter(
+  (i) => i.category === 'outfit',
+).map((i) => ({ id: i.color, name: i.name, itemId: i.id }));
+
+const ALL_OUTFIT_COLORS: readonly Option[] = [...OUTFIT_COLORS, ...SHOP_OUTFIT_COLORS];
+
 export const DEFAULT_APPEARANCE: Readonly<Appearance> = Object.freeze({
   style: 'short',
   hair: '#4A3428',
@@ -68,8 +76,8 @@ export function sanitizeAppearance(raw: unknown): Appearance {
       : DEFAULT_APPEARANCE.style,
     hair: has(HAIR_COLORS, value.hair) ? value.hair : DEFAULT_APPEARANCE.hair,
     skin: has(SKIN_TONES, value.skin) ? value.skin : DEFAULT_APPEARANCE.skin,
-    coat: has(OUTFIT_COLORS, value.coat) ? value.coat : DEFAULT_APPEARANCE.coat,
-    scarf: has(OUTFIT_COLORS, value.scarf) ? value.scarf : DEFAULT_APPEARANCE.scarf,
+    coat: has(ALL_OUTFIT_COLORS, value.coat) ? value.coat : DEFAULT_APPEARANCE.coat,
+    scarf: has(ALL_OUTFIT_COLORS, value.scarf) ? value.scarf : DEFAULT_APPEARANCE.scarf,
   };
 }
 

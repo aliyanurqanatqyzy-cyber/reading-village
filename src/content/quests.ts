@@ -9,7 +9,8 @@ export type Goal =
   | { kind: 'addBook'; count: number }
   | { kind: 'visit'; place: string; placeName: string }
   | { kind: 'streak'; count: number }
-  | { kind: 'readingDays'; count: number };
+  | { kind: 'readingDays'; count: number }
+  | { kind: 'noteOnChapter'; chapter: string };
 
 export interface QuestDef {
   id: string;
@@ -83,10 +84,24 @@ export const QUESTS: readonly QuestDef[] = [
     thanks: 'Lovely, isn’t it? I want a whole wall of my own one day.',
   },
   {
-    id: 'wren-streak',
+    id: 'wren-chapter',
     type: 'story',
     giver: 'wren',
     requires: 'wren-shelves',
+    title: 'A thought about chapter 3',
+    task: 'Write a note about chapter 3 of any book',
+    goal: { kind: 'noteOnChapter', chapter: '3' },
+    reward: { xp: 50, coins: 15 },
+    offer:
+      'Chapter three is where stories wake up, I think. Write a note about the third chapter of your book.',
+    reminder: 'Add a note at your desk and put "3" in the chapter box.',
+    thanks: 'Oh, I like that thought. You should keep a notebook!',
+  },
+  {
+    id: 'wren-streak',
+    type: 'story',
+    giver: 'wren',
+    requires: 'wren-chapter',
     title: 'Three days in a row',
     task: 'Read 3 days in a row',
     goal: { kind: 'streak', count: 3 },

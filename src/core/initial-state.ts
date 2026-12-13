@@ -10,6 +10,9 @@ export function createInitialState(): GameState {
     readingLog: [],
     world: { position: null, visited: [], metNpcs: [] },
     quests: { active: [], claimed: [] },
+    notes: [],
+    inventory: { owned: [], petAccessory: null, theme: 'theme-paper' },
+    achievements: [],
     settings: { sound: false, theme: 'day' },
   };
 }

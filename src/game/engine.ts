@@ -16,6 +16,7 @@ import {
   type PanelId,
 } from './interiors.js';
 import { createLoop } from './loop.js';
+import { buildPetFrames, createPet, createTrail, updatePet } from './pet.js';
 import { buildNpcArt, createNpcs, drawNpc, updateNpcs, type Alert } from './npc.js';
 import type { NpcId } from '../content/npcs.js';
 import {
@@ -74,13 +75,17 @@ export interface GameOptions {
   /** The player's level decides which zones are open. */
   level: number;
   appearance: Appearance;
+  /** Shop items the player owns (cabin decorations show up in the room). */
+  owned: readonly string[];
+  petAccessory: string | null;
   onPlayerMoved?: (position: Point) => void;
   /** Called with a short text when the player stands near something to read or use, or null. */
   onHint?: (text: string | null) => void;
   /** The player walked into a building. */
-  onEnterBuilding?: (building: BuildingId) => void;
-  /** The player used a piece of furniture that opens a panel. */
-  onOpenPanel?: (panel: PanelId, building: BuildingId) => void;
+  onEnterBuilding?: (
+    building: BuildingId,
+  ) => void; /** The player used something that opens a panel (furniture or the market stall). */
+  onOpenPanel?: (panel: PanelId, building: BuildingId | null) => void;
   /** The player pressed E next to a villager. */
   onTalk?: (npc: NpcId) => void;
   /** The player pressed J. */
@@ -95,9 +100,10 @@ export interface Game {
   /** Redraws the player with a new look. */
   setAppearance(appearance: Appearance): void;
   /** Walks the player out of the building they are in (if any). */
-  leaveBuilding(): void;
-  /** Shows "!" above villagers who have news or a reward. */
+  leaveBuilding(): void; /** Shows "!" above villagers who have news or a reward. */
   setNpcAlerts(alerts: Partial<Record<NpcId, Alert>>): void;
+  /** Updates bought decorations (the cabin is redrawn) and the fox's accessory. */
+  setInventory(owned: readonly string[], petAccessory: string | null): void;
   /** For tests and debugging: where the player is, and a way to jump in the village. */
   debugInfo(): { scene: string; x: number; y: number };
   teleport(x: number, y: number): void;
@@ -116,6 +122,8 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
 
   let level = options.level;
   let playerFrames = buildPlayerFrames(appearance);
+  let owned = new Set(options.owned);
+  let petFrames = buildPetFrames(options.petAccessory);
 
   // ---- The village scene ---------------------------------------------------
   const villageWorld = createCollisionWorld(map);
@@ -142,7 +150,14 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
               ? `This way to ${zone.name}`
               : `${zone.name} opens at level ${zone.level}`,
         };
-      }),
+      }), // The market stall on the square
+      {
+        x: 54 * TILE,
+        y: 40 * TILE + 8,
+        radius: 22,
+        hint: () => 'Press E to browse the market stall',
+        use: () => options.onOpenPanel?.('shop', null),
+      },
       // Doors
       ...map.buildings.map((b): Spot => ({
         x: b.door.x,
@@ -161,7 +176,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     const cached = rooms.get(building.id);
     if (cached) return cached;
     const room = ROOMS[building.id];
-    const roomArt = buildRoomArt(room, palette);
+    const roomArt = buildRoomArt(room, palette, owned);
     const scene: SceneState = {
       id: building.id,
       ground: roomArt.ground,
@@ -170,7 +185,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       world: createCollisionWorld({
         cols: ROOM_COLS,
         rows: ROOM_ROWS,
-        blocked: roomBlocked(room),
+        blocked: roomBlocked(room, owned),
         rects: [],
       }),
       background: '#1D2B4F',
@@ -238,10 +253,26 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     hint: () => `Press E to talk to ${npc.def.name}`,
     use: () => options.onTalk?.(npc.def.id),
   }));
-  village.spots.push(...talkSpots);
+  village.spots.push(...talkSpots); // ---- Biscuit the fox follows the player everywhere ----------------------------------
+  const trail = createTrail();
+  trail.reset(player);
+  const pet = createPet(player);
+  const petDrawable: Drawable = {
+    get sortY() {
+      return pet.y;
+    },
+    draw(ctx) {
+      const frame = petFrames[pet.direction][pet.frame === 1 ? 1 : 0];
+      ctx.drawImage(
+        frame.canvas,
+        Math.round(pet.x - frame.anchorX),
+        Math.round(pet.y - frame.anchorY),
+      );
+    },
+  };
 
-  const outdoorEntities = [playerDrawable, ...npcDrawables];
-  const indoorEntities = [playerDrawable];
+  const outdoorEntities = [playerDrawable, petDrawable, ...npcDrawables];
+  const indoorEntities = [playerDrawable, petDrawable];
 
   // ---- Moving between scenes, with a short fade --------------------------------
   let fade = 0;
@@ -262,6 +293,10 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     player.y = position.y;
     player.direction = facing;
     camera.ready = false; // jump the camera instead of sliding across
+    // The fox comes along, just behind the player
+    trail.reset(player);
+    pet.x = player.x + (facing === 'up' ? 0 : -10);
+    pet.y = player.y + (facing === 'up' ? 10 : 0);
     shownHint = undefined;
   }
 
@@ -339,6 +374,8 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     const move = fading ? { x: 0, y: 0 } : input.getMove();
     updatePlayer(player, dt, move, input.isRunning(), scene.world);
     playerDrawable.sortY = player.y;
+    trail.push(player);
+    updatePet(pet, dt, player, trail);
     updateCamera(camera, player, dt, {
       worldW: scene.ground.width,
       worldH: scene.ground.height,
@@ -401,15 +438,24 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       playerFrames = buildPlayerFrames(next);
     },
     leaveBuilding: () => goOutside(),
+    setInventory(nextOwned, petAccessory) {
+      petFrames = buildPetFrames(petAccessory);
+      const next = new Set(nextOwned);
+      const decorChanged = [...next].some((id) => id.startsWith('decor-') && !owned.has(id));
+      owned = next;
+      if (!decorChanged) return;
+      // Redraw the cabin; if the player is inside, swap the scene in place
+      const inside = scene.id === 'cabin' && insideOf;
+      rooms.delete('cabin');
+      if (inside) scene = roomScene(insideOf as Building);
+    },
     setNpcAlerts(alerts) {
       for (const npc of npcs) npc.alert = alerts[npc.def.id] ?? null;
     },
     debugInfo: () => ({ scene: scene.id, x: Math.round(player.x), y: Math.round(player.y) }),
     teleport(x, y) {
       if (scene !== village) return;
-      player.x = x;
-      player.y = y;
-      camera.ready = false;
+      moveTo(village, { x, y }, player.direction);
     },
     setLevel(next) {
       if (next === level) return;

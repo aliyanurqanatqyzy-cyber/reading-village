@@ -8,12 +8,15 @@ import './styles/ui.css';
 import './styles/creator.css';
 import './styles/panels.css';
 import './styles/hud.css';
+import './styles/themes.css';
 
+import { ACHIEVEMENTS } from './content/achievements.js';
 import { createDemoLibrary } from './content/demo-books.js';
 import { NPCS, type NpcId } from './content/npcs.js';
 import { rewardBookForLevel } from './content/reward-books.js';
 import { createGameStore } from './core/game-store.js';
 import { createBook } from './core/rules/books.js';
+import { newAchievements } from './core/rules/achievements.js';
 import { npcAlert } from './core/rules/quests.js';
 import { levelFromXp } from './core/rules/xp.js';
 import { createGame } from './game/engine.js';
@@ -100,6 +103,8 @@ async function start() {
     startPosition: store.getState().world.position,
     level: currentLevel(),
     appearance: store.getState().profile.appearance,
+    owned: store.getState().inventory.owned,
+    petAccessory: store.getState().inventory.petAccessory,
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
     onHint: (text) => hint.show(text),
     onEnterBuilding: (building) =>
@@ -151,8 +156,8 @@ async function start() {
     },
   });
   function openCreator(mode: 'create' | 'edit') {
-    const { name, appearance } = store.getState().profile;
-    creator.open(mode, { name, appearance });
+    const { profile, inventory } = store.getState();
+    creator.open(mode, { name: profile.name, appearance: profile.appearance }, inventory.owned);
   }
 
   createSettings({
@@ -173,6 +178,7 @@ async function start() {
     const state = store.getState();
     const now = new Date();
     hud.update(state, now);
+    document.body.dataset.theme = state.inventory.theme;
     game.setNpcAlerts(Object.fromEntries(npcIds.map((id) => [id, npcAlert(id, state, now)])));
   }
 
@@ -204,16 +210,33 @@ async function start() {
     });
   }
 
+  /** New badges are saved once and announced. */
+  function checkAchievements() {
+    const fresh = newAchievements(store.getState(), new Date());
+    if (!fresh.length) return;
+    store.dispatch({ type: 'achievements/unlocked', ids: fresh, at: new Date().toISOString() });
+    for (const id of fresh) {
+      const badge = ACHIEVEMENTS.find((a) => a.id === id);
+      if (badge)
+        toaster.show(`Badge earned: ${badge.name}. See it in the quest log (J).`, 'success');
+    }
+  }
+
   store.subscribe((state, previous) => {
     game.setLevel(currentLevel());
+    if (state.inventory !== previous.inventory)
+      game.setInventory(state.inventory.owned, state.inventory.petAccessory);
     if (state.profile.appearance !== previous.profile.appearance)
       game.setAppearance(state.profile.appearance);
     if (state.progress.level > previous.progress.level && previous.profile.createdAt) {
       celebrate(previous.progress.level, state.progress.level);
     }
     syncWorld();
+    // Only after the character exists, so nothing is announced behind the creator
+    if (state.profile.createdAt) checkAchievements();
   });
   syncWorld();
+  if (store.getState().profile.createdAt) checkAchievements();
 
   // ---- First visit: the traveler must be created before playing -----------------------
   if (!store.getState().profile.createdAt) openCreator('create');

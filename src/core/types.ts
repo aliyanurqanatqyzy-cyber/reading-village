@@ -83,6 +83,31 @@ export interface QuestState {
   claimed: ClaimedQuest[];
 }
 
+export type NoteKind = 'note' | 'quote';
+
+/** A thought or a favourite quote about a book. */
+export interface Note {
+  id: string;
+  bookId: string;
+  kind: NoteKind;
+  text: string;
+  chapter: string | null;
+  page: number | null;
+  createdAt: string;
+}
+
+export interface Inventory {
+  /** Ids of shop items the player has bought. */
+  owned: string[];
+  petAccessory: string | null;
+  theme: string;
+}
+
+export interface UnlockedAchievement {
+  id: string;
+  unlockedAt: string;
+}
+
 export interface Settings {
   sound: boolean;
   theme: 'day' | 'night';
@@ -95,5 +120,8 @@ export interface GameState {
   readingLog: ReadingEntry[];
   world: WorldState;
   quests: QuestState;
+  notes: Note[];
+  inventory: Inventory;
+  achievements: UnlockedAchievement[];
   settings: Settings;
 }

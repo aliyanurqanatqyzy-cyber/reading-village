@@ -3,6 +3,7 @@ import { bookshelfPanel } from './bookshelf.js';
 import { cabinDeskPanel } from './cabin-desk.js';
 import { comingSoonPanel } from './coming-soon.js';
 import { libraryPanel } from './library.js';
+import { shopPanel } from './shop.js';
 import type { PanelDefinition } from './panel-host.js';
 
 /** Panels opened from furniture. The wardrobe is special: it opens the character creator. */
@@ -10,6 +11,7 @@ export const PANELS: Readonly<Record<Exclude<PanelId, 'wardrobe'>, PanelDefiniti
   'cabin-desk': cabinDeskPanel,
   library: libraryPanel,
   bookshelf: bookshelfPanel,
+  shop: shopPanel,
   'clock-tower': comingSoonPanel(
     'clock-tower',
     'Clock Tower',

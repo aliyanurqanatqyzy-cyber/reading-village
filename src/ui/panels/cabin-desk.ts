@@ -3,6 +3,7 @@ import type { Book, GameState } from '../../core/types.js';
 import { el } from '../dom.js';
 import { plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
+import { notesSection } from './notes.js';
 import { bookCover, emptyState, fieldError, progressBar, section } from './widgets.js';
 
 /** Messages next to each book's "log pages" form, kept between re-renders. */
@@ -91,7 +92,7 @@ function logForm(book: Book, ctx: PanelContext): HTMLElement {
   return form;
 }
 
-function readingCard(book: Book, ctx: PanelContext): HTMLElement {
+function readingCard(book: Book, state: GameState, ctx: PanelContext): HTMLElement {
   const finish = el(
     'button',
     { type: 'button', class: 'btn', 'data-key': `finish-${book.id}` },
@@ -116,6 +117,7 @@ function readingCard(book: Book, ctx: PanelContext): HTMLElement {
       progressBar(book),
       logForm(book, ctx),
       el('div', { class: 'btn-row' }, finish),
+      notesSection(book, state, ctx),
     ),
   );
 }
@@ -182,7 +184,9 @@ export const cabinDeskPanel: PanelDefinition = {
       section(
         'Currently reading',
         'reading-heading',
-        ...(reading.length ? reading.map((b) => readingCard(b, ctx)) : [startReading(state, ctx)]),
+        ...(reading.length
+          ? reading.map((b) => readingCard(b, state, ctx))
+          : [startReading(state, ctx)]),
       ),
       section('Your reading', 'today-heading', today(state, ctx.now())),
     );

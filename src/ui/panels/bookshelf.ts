@@ -2,6 +2,7 @@ import type { Book, GameState } from '../../core/types.js';
 import { el } from '../dom.js';
 import { formatDay, plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
+import { notesSection } from './notes.js';
 import { bookCover, emptyState, section } from './widgets.js';
 
 const BOOKS_PER_SHELF = 10;
@@ -77,7 +78,7 @@ function ratingField(book: Book, ctx: PanelContext): HTMLElement {
   );
 }
 
-function details(book: Book, ctx: PanelContext): HTMLElement {
+function details(book: Book, state: GameState, ctx: PanelContext): HTMLElement {
   return el(
     'article',
     { class: 'book-card book-card--details', 'aria-labelledby': `shelf-title-${book.id}` },
@@ -95,11 +96,7 @@ function details(book: Book, ctx: PanelContext): HTMLElement {
         el('div', {}, el('dt', {}, 'Length'), el('dd', {}, plural(book.totalPages, 'page'))),
       ),
       ratingField(book, ctx),
-      el(
-        'p',
-        { class: 'field__help' },
-        'Notes and favourite quotes for each book are coming soon.',
-      ),
+      notesSection(book, state, ctx, true),
     ),
   );
 }
@@ -126,7 +123,7 @@ export const bookshelfPanel: PanelDefinition = {
           ? el('p', { class: 'field__help' }, 'Choose a spine to see its details and rating.')
           : null,
       ),
-      selected ? details(selected, ctx) : el('span', { hidden: true }),
+      selected ? details(selected, state, ctx) : el('span', { hidden: true }),
     );
   },
 };

@@ -45,4 +45,7 @@ export function addReward(progress: Progress, xp: number, coins = 0): Progress {
 export const REWARDS = Object.freeze({
   xpPerPage: 1,
   finishBook: { xp: 150, coins: 40 },
+  note: { xp: 15, coins: 3 },
+  /** Only this many notes a day earn the note reward. */
+  notesPerDay: 10,
 });

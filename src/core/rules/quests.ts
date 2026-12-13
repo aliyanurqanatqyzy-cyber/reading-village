@@ -12,7 +12,8 @@ export interface QuestProgress {
   target: number;
 }
 
-const targetOf = (goal: Goal) => (goal.kind === 'visit' ? 1 : goal.count);
+const targetOf = (goal: Goal) =>
+  goal.kind === 'visit' || goal.kind === 'noteOnChapter' ? 1 : goal.count;
 
 /** Goals that are measured "right now" rather than counted up since the quest began. */
 const isAbsolute = (goal: Goal) => goal.kind === 'visit' || goal.kind === 'streak';
@@ -51,6 +52,8 @@ export function totalFor(goal: Goal, state: GameState, now: Date): number {
       return currentStreak(log, now);
     case 'readingDays':
       return readingDays(log).size;
+    case 'noteOnChapter':
+      return state.notes.filter((n) => n.chapter?.trim().toLowerCase() === goal.chapter).length;
   }
 }
 

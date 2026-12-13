@@ -485,3 +485,207 @@ select.field__input {
     font-size: var(--text-sm);
   }
 }
+
+/* ---- Market stall ---- */
+
+.wallet {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: #fff6d6;
+  color: #6b4b00;
+  font-weight: 700;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.shop-item > :last-child {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.shop-item__swatch {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.shop-item__swatch--decor,
+.shop-item__swatch--theme {
+  border-radius: var(--radius-sm);
+}
+
+.shop-item__swatch--pet {
+  border-radius: 40% 40% 50% 50%;
+}
+
+.shop-item__name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.shop-item__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.shop-item__price {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.btn:disabled {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  box-shadow: none;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.btn--small {
+  min-height: 30px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+}
+
+/* ---- Notes ---- */
+
+.notes {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border);
+}
+
+.notes__summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notes__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  position: relative;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fffbe6;
+}
+
+.note--quote {
+  background: #f3efff;
+}
+
+.note__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+blockquote.note__text {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-style: italic;
+}
+
+blockquote.note__text::before {
+  content: '\201C';
+}
+
+blockquote.note__text::after {
+  content: '\201D';
+}
+
+.note__meta {
+  margin: var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-top: var(--space-3);
+}
+
+.note-form__wide {
+  flex: 1 1 100%;
+}
+
+.note-form__text {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.note-kinds {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.note-kinds legend {
+  float: left;
+  margin-right: var(--space-2);
+}
+
+.note-kind {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* ---- Locked shop colours in the wardrobe ---- */
+
+.swatch--locked {
+  cursor: not-allowed;
+}
+
+.swatch--locked .swatch__chip {
+  position: relative;
+  opacity: 0.45;
+}
+
+.swatch--locked .swatch__chip::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 0.8rem;
+  content: '🔒';
+}

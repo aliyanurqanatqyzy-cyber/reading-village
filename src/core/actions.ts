@@ -1,4 +1,4 @@
-import type { Appearance, Book, GameState, Point, ReadingEntry, Settings } from './types.js';
+import type { Appearance, Book, GameState, Note, Point, ReadingEntry, Settings } from './types.js';
 
 /** Fields of a book the player may edit. */
 export type BookChanges = Partial<
@@ -40,6 +40,12 @@ export type Action =
       coins: number;
     }
   | { type: 'npcs/met'; id: string }
+  | { type: 'shop/bought'; itemId: string; price: number }
+  | { type: 'shop/equipped'; slot: 'petAccessory'; itemId: string | null }
+  | { type: 'shop/themeChosen'; itemId: string }
+  | { type: 'notes/added'; note: Note }
+  | { type: 'notes/removed'; id: string }
+  | { type: 'achievements/unlocked'; ids: string[]; at: string }
   | { type: 'world/playerMoved'; position: Point }
   | { type: 'world/placeVisited'; placeId: string }
   | { type: 'settings/updated'; changes: Partial<Settings> };

@@ -1,0 +1,51 @@
+/*
+ * Reading themes from the market stall. Each one only overrides colour variables,
+ * so every panel follows automatically.
+ */
+
+body[data-theme='theme-meadow'] {
+  --color-surface: #e8f7dd;
+  --color-surface-raised: #f6fdf0;
+  --color-border: #bfdcb0;
+  --paper: #e8f7dd;
+}
+
+body[data-theme='theme-rose'] {
+  --color-surface: #ffeaf3;
+  --color-surface-raised: #fff7fb;
+  --color-border: #f2c4d8;
+  --paper: #ffeaf3;
+}
+
+/* A dark theme for evening reading. Text colours flip, so contrast stays high. */
+body[data-theme='theme-night'] {
+  --color-surface: #26304f;
+  --color-surface-raised: #2f3a5e;
+  --color-border: #46557a;
+  --color-text: #f3f5ff;
+  --color-text-muted: #c3cbe6;
+  --paper: #1d2540;
+  --ink: #f3f5ff;
+}
+
+body[data-theme='theme-night'] .book-card,
+body[data-theme='theme-night'] .book-row,
+body[data-theme='theme-night'] .quest,
+body[data-theme='theme-night'] .field__input {
+  background: #2f3a5e;
+  color: var(--color-text);
+}
+
+body[data-theme='theme-night'] .btn--primary {
+  background: #f3f5ff;
+  color: #1d2b4f;
+}
+
+body[data-theme='theme-night'] .note {
+  background: #34406a;
+}
+
+body[data-theme='theme-night'] .wallet {
+  background: #3d3520;
+  color: #ffe08a;
+}

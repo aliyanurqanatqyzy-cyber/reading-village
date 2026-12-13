@@ -1,6 +1,8 @@
 import { DEFAULT_APPEARANCE, sanitizeAppearance } from '../content/characters.js';
 import { createInitialState } from '../core/initial-state.js';
 import { sanitizeBook, sanitizeEntry } from '../core/rules/books.js';
+import { DEFAULT_THEME, shopItem } from '../content/shop.js';
+import type { Note } from '../core/types.js';
 import type { GameState } from '../core/types.js';
 import { CURRENT_SCHEMA_VERSION, SaveError } from './save-file.js';
 
@@ -21,6 +23,13 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
     ...state,
     world: { ...asRecord(state.world), metNpcs: [] },
     quests: { active: [], claimed: [] },
+  }),
+  /** v3 -> v4: notes, the shop and badges. */
+  3: (state) => ({
+    ...state,
+    notes: [],
+    inventory: { owned: [], petAccessory: null, theme: 'theme-paper' },
+    achievements: [],
   }),
 });
 
@@ -78,6 +87,7 @@ export function normalizeState(raw: UnknownRecord): GameState {
   const world = pick('world');
   const settings = pick('settings');
   const quests = pick('quests');
+  const inventory = pick('inventory');
   const strings = (value: unknown) =>
     Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
   const position = isRecord(world.position) ? world.position : null;
@@ -134,6 +144,28 @@ export function normalizeState(raw: UnknownRecord): GameState {
             : [],
         ),
     },
+    notes: (Array.isArray(raw.notes) ? raw.notes : [])
+      .map(sanitizeNote)
+      .filter((n): n is Note => n !== null && bookIds.has(n.bookId)),
+    inventory: {
+      owned: strings(inventory.owned).filter((id) => shopItem(id) !== undefined),
+      petAccessory:
+        typeof inventory.petAccessory === 'string' &&
+        strings(inventory.owned).includes(inventory.petAccessory)
+          ? inventory.petAccessory
+          : null,
+      theme:
+        typeof inventory.theme === 'string' && shopItem(inventory.theme)?.category === 'theme'
+          ? inventory.theme
+          : DEFAULT_THEME,
+    },
+    achievements: (Array.isArray(raw.achievements) ? raw.achievements : [])
+      .filter(isRecord)
+      .flatMap((a) =>
+        typeof a.id === 'string' && typeof a.unlockedAt === 'string'
+          ? [{ id: a.id, unlockedAt: a.unlockedAt }]
+          : [],
+      ),
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : base.settings.sound,
       theme: settings.theme === 'night' ? 'night' : 'day',
@@ -148,4 +180,28 @@ function uniqueById<T extends { id: string }>(items: ReadonlyArray<T | null>): T
     seen.add(item.id);
     return true;
   });
+}
+
+export const MAX_NOTE_LENGTH = 1000;
+
+function sanitizeNote(raw: unknown): Note | null {
+  if (!isRecord(raw)) return null;
+  const { id, bookId, kind, text, chapter, page, createdAt } = raw;
+  if (
+    typeof id !== 'string' ||
+    typeof bookId !== 'string' ||
+    typeof text !== 'string' ||
+    !text.trim()
+  )
+    return null;
+  const pageNumber = Number(page);
+  return {
+    id,
+    bookId,
+    kind: kind === 'quote' ? 'quote' : 'note',
+    text: text.slice(0, MAX_NOTE_LENGTH),
+    chapter: typeof chapter === 'string' && chapter.trim() ? chapter.slice(0, 20) : null,
+    page: Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : null,
+    createdAt: typeof createdAt === 'string' ? createdAt : new Date(0).toISOString(),
+  };
 }

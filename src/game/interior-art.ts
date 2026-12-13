@@ -8,6 +8,7 @@ import {
   ROOM_COLS,
   ROOM_ROWS,
   WALL_ROWS,
+  isShown,
   type Furniture,
   type Room,
   type WallDecor,
@@ -36,16 +37,23 @@ const WOOD = '#C98A55';
 const WOOD_DARK = '#8E5A34';
 const WOOD_LIGHT = '#E0AA72';
 
-export function buildRoomArt(room: Room, p: WorldPalette): RoomArt {
+export function buildRoomArt(
+  room: Room,
+  p: WorldPalette,
+  owned: ReadonlySet<string> = new Set(),
+): RoomArt {
   const { canvas, ctx } = makeCanvas(ROOM_COLS * TILE, ROOM_ROWS * TILE);
   drawFloor(ctx, room);
   drawWalls(ctx, room);
-  for (const d of room.decor) drawDecor(ctx, p, d.kind, d.col, d.w);
-  for (const item of room.furniture) if (item.kind === 'rug') drawRug(ctx, item, room);
+  for (const d of room.decor) if (isShown(d, owned)) drawDecor(ctx, p, d.kind, d.col, d.w);
+  const shown = room.furniture.filter((item) => isShown(item, owned));
+  for (const item of shown) {
+    if (item.kind === 'rug') drawRug(ctx, item, room);
+    if (item.kind === 'rainbowRug') drawRainbowRug(ctx, item);
+  }
   drawExitMat(ctx);
-
-  const props = room.furniture
-    .filter((item) => item.kind !== 'rug')
+  const props = shown
+    .filter((item) => item.kind !== 'rug' && item.kind !== 'rainbowRug')
     .map((item) => {
       const s = buildFurniture(item, p);
       return {
@@ -204,6 +212,21 @@ function drawDecor(
       }
       rect(ctx, '#A5E8FF', x + 12, 12, 8, 1); // a constellation line
       break;
+    case 'fairyLights':
+      for (let lx = x; lx < x + width; lx++) {
+        const sag = Math.round(Math.sin((((lx - x) % 32) / 32) * Math.PI) * 4);
+        rect(ctx, '#2A3550', lx, 4 + sag, 1, 1);
+        if ((lx - x) % 6 === 3)
+          rect(
+            ctx,
+            pick(['#FF4D6D', '#FFD23F', '#3DDC97', '#4CC9F0', '#B983FF'], lx),
+            lx - 1,
+            5 + sag,
+            3,
+            3,
+          );
+      }
+      break;
     case 'noticeBoard':
       rect(ctx, WOOD_DARK, x + 2, 6, width - 4, 24);
       rect(ctx, '#E8C99A', x + 4, 8, width - 8, 20);
@@ -231,6 +254,22 @@ function drawRug(ctx: CanvasRenderingContext2D, item: Furniture, room: Room): vo
   rect(ctx, color, x + 8, y + 8, w - 16, h - 16);
   for (let i = x + 4; i < x + w - 4; i += 4) {
     rect(ctx, '#FFFFFF', i, y + 1, 1, 1); // fringe
+    rect(ctx, '#FFFFFF', i, y + h - 2, 1, 1);
+  }
+}
+
+function drawRainbowRug(ctx: CanvasRenderingContext2D, item: Furniture): void {
+  const x = item.col * TILE;
+  const y = item.row * TILE;
+  const w = item.w * TILE;
+  const h = item.h * TILE;
+  const bands = ['#FF4D6D', '#FF8A3D', '#FFD23F', '#3DDC97', '#4CC9F0', '#B983FF'];
+  const band = (h - 4) / bands.length;
+  bands.forEach((color, i) =>
+    rect(ctx, color, x + 2, Math.round(y + 2 + i * band), w - 4, Math.ceil(band)),
+  );
+  for (let i = x + 4; i < x + w - 4; i += 4) {
+    rect(ctx, '#FFFFFF', i, y + 1, 1, 1);
     rect(ctx, '#FFFFFF', i, y + h - 2, 1, 1);
   }
 }
@@ -289,6 +328,7 @@ const EXTRA_HEIGHT: Partial<Record<Furniture['kind'], number>> = {
   cubbies: 8,
   globe: 8,
   counter: 4,
+  bigPlant: 12,
 };
 
 type Draw = (
@@ -450,6 +490,23 @@ const DRAW: Partial<Record<Furniture['kind'], Draw>> = {
           rect(ctx, pick(['#FFFFFF', '#FFD23F', '#8FD8FF'], x + y), x + 1, y + 3, 5, 3);
       }
     }
+  },
+  bigPlant(ctx, w, base) {
+    rect(ctx, '#E8402F', w / 2 - 4, base - 9, 8, 7);
+    for (const [dx, dy, r] of [
+      [-4, -16, 4],
+      [4, -18, 4],
+      [0, -22, 4],
+      [-2, -13, 3],
+      [3, -12, 3],
+    ] as const) {
+      disc(ctx, '#1F8A5A', w / 2 + dx, base + dy, r);
+      rect(ctx, '#5CD38A', w / 2 + dx - 1, base + dy - 1, 2, 1);
+    }
+  },
+  foxBed(ctx, w, base) {
+    oval(ctx, '#7A4B3A', w / 2, base - 5, 7, 4);
+    oval(ctx, '#FFC6A0', w / 2, base - 6, 5, 2);
   },
   mailbags(ctx, w, base) {
     oval(ctx, '#C9A36A', w / 2, base - 7, 6, 5);

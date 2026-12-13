@@ -20,7 +20,8 @@ export type PanelId =
   | 'bookshelf'
   | 'clock-tower'
   | 'observatory'
-  | 'post-office';
+  | 'post-office'
+  | 'shop';
 
 export type FurnitureKind =
   | 'desk'
@@ -39,10 +40,14 @@ export type FurnitureKind =
   | 'telescope'
   | 'cubbies'
   | 'mailbags'
-  | 'lamp';
+  | 'lamp'
+  | 'rainbowRug'
+  | 'bigPlant'
+  | 'foxBed';
 
 /** Things hung on the back wall; they are painted into the room's background. */
-export type WallDecor = 'window' | 'clockFace' | 'starChart' | 'painting' | 'noticeBoard';
+export type WallDecor =
+  'window' | 'clockFace' | 'starChart' | 'painting' | 'noticeBoard' | 'fairyLights';
 
 export type FloorStyle = 'wood' | 'stone' | 'stars' | 'checker';
 
@@ -53,16 +58,19 @@ export interface Furniture {
   w: number;
   h: number;
   /** Rugs are walkable; everything else is solid. */
-  solid: boolean;
-  /** What happens when the player presses E next to it. */
+  solid: boolean; /** What happens when the player presses E next to it. */
   use?: { panel: PanelId; verb: string };
+  /** Only shown once this shop item is bought. */
+  requires?: string;
+  /** Hidden once this shop item is bought (it replaces this piece). */
+  replacedBy?: string;
 }
 
 export interface Room {
   id: BuildingId;
   floor: FloorStyle;
   wall: string;
-  decor: ReadonlyArray<{ kind: WallDecor; col: number; w: number }>;
+  decor: ReadonlyArray<{ kind: WallDecor; col: number; w: number; requires?: string }>;
   furniture: readonly Furniture[];
 }
 
@@ -73,7 +81,21 @@ const f = (
   w = 1,
   h = 1,
   use?: Furniture['use'],
-): Furniture => ({ kind, col, row, w, h, solid: kind !== 'rug', ...(use ? { use } : {}) });
+): Furniture => ({
+  kind,
+  col,
+  row,
+  w,
+  h,
+  solid: kind !== 'rug' && kind !== 'rainbowRug',
+  ...(use ? { use } : {}),
+});
+
+/** Furniture that only appears (or disappears) with a bought decoration. */
+const decor = (item: Furniture, rule: Pick<Furniture, 'requires' | 'replacedBy'>): Furniture => ({
+  ...item,
+  ...rule,
+});
 
 export const ROOMS: Readonly<Record<BuildingId, Room>> = {
   cabin: {
@@ -83,9 +105,14 @@ export const ROOMS: Readonly<Record<BuildingId, Room>> = {
     decor: [
       { kind: 'window', col: 5, w: 3 },
       { kind: 'painting', col: 2, w: 2 },
+      { kind: 'fairyLights', col: 1, w: 12, requires: 'decor-fairy-lights' },
     ],
     furniture: [
-      f('rug', 5, 5, 4, 3),
+      decor(f('rug', 5, 5, 4, 3), { replacedBy: 'decor-rainbow-rug' }),
+      decor(f('rainbowRug', 5, 5, 4, 3), { requires: 'decor-rainbow-rug' }),
+      decor(f('bigPlant', 12, 5), { requires: 'decor-monstera' }),
+      decor(f('globe', 1, 5), { requires: 'decor-globe' }),
+      decor(f('foxBed', 9, 8), { requires: 'decor-fox-bed' }),
       f('bookcase', 1, 2, 3, 2),
       f('desk', 5, 3, 3, 1, { panel: 'cabin-desk', verb: 'read at your desk' }),
       f('fireplace', 9, 2, 2, 2),
@@ -194,8 +221,17 @@ export const EXIT_MAT: Readonly<Rect> = Object.freeze({
   h: TILE - 6,
 });
 
-/** Solid tiles of a room: walls and furniture. */
-export function roomBlocked(room: Room): Uint8Array {
+/** Whether a piece shows up, given the decorations the player owns. */
+export function isShown(
+  item: { requires?: string; replacedBy?: string },
+  owned: ReadonlySet<string>,
+): boolean {
+  if (item.requires && !owned.has(item.requires)) return false;
+  return !(item.replacedBy && owned.has(item.replacedBy));
+}
+
+/** Solid tiles of a room: walls and the furniture that is shown. */
+export function roomBlocked(room: Room, owned: ReadonlySet<string> = new Set()): Uint8Array {
   const blocked = new Uint8Array(ROOM_COLS * ROOM_ROWS);
   for (let r = 0; r < ROOM_ROWS; r++) {
     for (let c = 0; c < ROOM_COLS; c++) {
@@ -203,7 +239,7 @@ export function roomBlocked(room: Room): Uint8Array {
     }
   }
   for (const item of room.furniture) {
-    if (!item.solid) continue;
+    if (!item.solid || !isShown(item, owned)) continue;
     for (let r = item.row; r < item.row + item.h; r++) {
       for (let c = item.col; c < item.col + item.w; c++) blocked[r * ROOM_COLS + c] = 1;
     }

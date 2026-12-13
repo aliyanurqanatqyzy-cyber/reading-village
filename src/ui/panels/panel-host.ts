@@ -19,8 +19,8 @@ export interface PanelContext {
 export interface PanelDefinition {
   title: string;
   /** CSS colour for the patterned header. */
-  accent: string;
-  building: BuildingId;
+  accent: string; /** The building it belongs to (for the VISITED stamp); none for the market stall. */
+  building: BuildingId | null;
   /** Draws the panel content from the current state. Called again after every change. */
   render(root: HTMLElement, state: GameState, ctx: PanelContext): void;
 }
@@ -97,8 +97,7 @@ export function createPanelHost({
       active instanceof HTMLInputElement && ['text', 'search'].includes(active.type)
         ? [active.selectionStart, active.selectionEnd]
         : null;
-
-    stamp.hidden = !state.world.visited.includes(current.building);
+    stamp.hidden = !current.building || !state.world.visited.includes(current.building);
     content.replaceChildren();
     current.render(content, state, ctx);
 

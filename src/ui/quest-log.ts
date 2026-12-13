@@ -1,4 +1,6 @@
+import { ACHIEVEMENTS } from '../content/achievements.js';
 import { NPCS } from '../content/npcs.js';
+import { formatDay } from './format.js';
 import { QUESTS, type QuestDef, type QuestType } from '../content/quests.js';
 import type { GameStore } from '../core/game-store.js';
 import { periodOf, questProgress, questStatus, type QuestStatus } from '../core/rules/quests.js';
@@ -45,6 +47,38 @@ const STATUS_TEXT: Partial<Record<QuestStatus, string>> = {
   ready: 'Reward ready',
   claimed: 'Done',
 };
+
+function badgesSection(state: GameState): HTMLElement {
+  const unlocked = new Map(state.achievements.map((a) => [a.id, a.unlockedAt]));
+  return el(
+    'section',
+    { class: 'card', 'aria-labelledby': 'badges-heading' },
+    el(
+      'h3',
+      { id: 'badges-heading', class: 'card__title' },
+      `Badges (${unlocked.size} of ${ACHIEVEMENTS.length})`,
+    ),
+    el(
+      'ul',
+      { class: 'badges' },
+      ...ACHIEVEMENTS.map((a) => {
+        const at = unlocked.get(a.id);
+        return el(
+          'li',
+          { class: `badge-item${at ? '' : ' badge-item--locked'}` },
+          el(
+            'span',
+            { class: 'badge-item__medal', style: `--medal: ${a.color}`, 'aria-hidden': 'true' },
+            at ? a.icon : '?',
+          ),
+          el('span', { class: 'badge-item__name' }, a.name),
+          el('span', { class: 'badge-item__text' }, a.text),
+          el('span', { class: 'badge-item__date' }, at ? `Earned ${formatDay(at)}` : 'Not yet'),
+        );
+      }),
+    ),
+  );
+}
 
 export interface QuestLog {
   open(): void;
@@ -147,6 +181,7 @@ export function createQuestLog(
         { class: 'field__help' },
         `Story quests completed: ${done}. Daily quests reset at midnight, weekly ones on Monday.`,
       ),
+      badgesSection(state),
     );
   }
 

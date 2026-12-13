@@ -3,6 +3,7 @@ import {
   HAIR_COLORS,
   MAX_NAME_LENGTH,
   OUTFIT_COLORS,
+  SHOP_OUTFIT_COLORS,
   SKIN_TONES,
   cleanName,
   randomAppearance,
@@ -23,7 +24,12 @@ export interface CharacterCreatorOptions {
 }
 
 export interface CharacterCreator {
-  open(mode: CreatorMode, current: { name: string; appearance: Appearance }): void;
+  /** `owned` are shop item ids; bought outfit colours become selectable. */
+  open(
+    mode: CreatorMode,
+    current: { name: string; appearance: Appearance },
+    owned?: readonly string[],
+  ): void;
 }
 
 const PREVIEW_SCALE = 6;
@@ -137,7 +143,12 @@ export function createCharacterCreator({
     ),
   );
 
-  const swatchGroup = (field: ColorField, legend: string, options: readonly Option[]) =>
+  const swatchGroup = (
+    field: ColorField,
+    legend: string,
+    options: readonly Option[],
+    shop = false,
+  ) =>
     el(
       'fieldset',
       { class: 'choice-group' },
@@ -154,6 +165,22 @@ export function createCharacterCreator({
             el('span', { class: 'visually-hidden' }, option.name),
           ),
         ),
+        ...(shop
+          ? SHOP_OUTFIT_COLORS.map((option) =>
+              el(
+                'label',
+                { class: 'swatch swatch--shop', title: option.name, 'data-item': option.itemId },
+                el('input', {
+                  type: 'radio',
+                  name: field,
+                  value: option.id,
+                  class: 'swatch__input',
+                }),
+                el('span', { class: 'swatch__chip', style: `--chip: ${option.id}` }),
+                el('span', { class: 'visually-hidden swatch__label' }, option.name),
+              ),
+            )
+          : []),
       ),
     );
 
@@ -175,8 +202,13 @@ export function createCharacterCreator({
     styleField,
     swatchGroup('hair', 'Hair', HAIR_COLORS),
     swatchGroup('skin', 'Skin tone', SKIN_TONES),
-    swatchGroup('coat', 'Coat', OUTFIT_COLORS),
-    swatchGroup('scarf', 'Scarf and hat', OUTFIT_COLORS),
+    swatchGroup('coat', 'Coat', OUTFIT_COLORS, true),
+    swatchGroup('scarf', 'Scarf and hat', OUTFIT_COLORS, true),
+    el(
+      'p',
+      { class: 'field__help' },
+      'Colours with a lock can be bought at the market stall on the square.',
+    ),
     el('div', { class: 'btn-row creator__actions' }, randomButton, cancelButton, submitButton),
   );
 
@@ -251,7 +283,20 @@ export function createCharacterCreator({
   });
 
   return {
-    open(nextMode, current) {
+    open(nextMode, current, owned = []) {
+      // Shop colours are visible but locked until bought
+      for (const label of form.querySelectorAll<HTMLLabelElement>('.swatch--shop')) {
+        const unlocked = owned.includes(label.dataset.item ?? '');
+        const input = label.querySelector('input');
+        const name = label.querySelector('.swatch__label');
+        const option = SHOP_OUTFIT_COLORS.find((o) => o.itemId === label.dataset.item);
+        if (input) input.disabled = !unlocked;
+        label.classList.toggle('swatch--locked', !unlocked);
+        if (name && option)
+          name.textContent = unlocked
+            ? option.name
+            : `${option.name} (locked, sold at the market stall)`;
+      }
       mode = nextMode;
       appearance = mode === 'create' ? randomAppearance() : { ...current.appearance };
       nameInput.value = current.name;

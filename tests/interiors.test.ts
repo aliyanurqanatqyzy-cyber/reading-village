@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCollisionWorld } from '../src/game/collision.js';
 import { TILE } from '../src/game/constants.js';
+import { SHOP_ITEMS } from '../src/content/shop.js';
 import {
   EXIT_MAT,
   ROOMS,
@@ -13,11 +14,17 @@ import {
 
 const BOX = { halfW: 5, height: 5 };
 
-describe.each(Object.values(ROOMS))('room: $id', (room) => {
+const ALL_DECOR = new Set(SHOP_ITEMS.filter((i) => i.category === 'decor').map((i) => i.id));
+const cases = Object.values(ROOMS).flatMap((room) => [
+  { room, owned: new Set<string>(), label: `${room.id}, nothing bought` },
+  { room, owned: ALL_DECOR, label: `${room.id}, all decorations bought` },
+]);
+
+describe.each(cases)('room: $label', ({ room, owned }) => {
   const world = createCollisionWorld({
     cols: ROOM_COLS,
     rows: ROOM_ROWS,
-    blocked: roomBlocked(room),
+    blocked: roomBlocked(room, owned),
     rects: [],
   });
   const free = (x: number, y: number) =>
