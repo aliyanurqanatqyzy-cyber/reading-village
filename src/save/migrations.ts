@@ -16,6 +16,12 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
     ...state,
     profile: { ...asRecord(state.profile), appearance: { ...DEFAULT_APPEARANCE } },
   }),
+  /** v2 -> v3: quests and villagers arrive. */
+  2: (state) => ({
+    ...state,
+    world: { ...asRecord(state.world), metNpcs: [] },
+    quests: { active: [], claimed: [] },
+  }),
 });
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -71,6 +77,9 @@ export function normalizeState(raw: UnknownRecord): GameState {
   const progress = pick('progress');
   const world = pick('world');
   const settings = pick('settings');
+  const quests = pick('quests');
+  const strings = (value: unknown) =>
+    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
   const position = isRecord(world.position) ? world.position : null;
   const books = uniqueById((Array.isArray(raw.books) ? raw.books : []).map(sanitizeBook));
   const bookIds = new Set(books.map((b) => b.id));
@@ -96,9 +105,34 @@ export function normalizeState(raw: UnknownRecord): GameState {
         position && typeof position.x === 'number' && typeof position.y === 'number'
           ? { x: position.x, y: position.y }
           : null,
-      visited: Array.isArray(world.visited)
-        ? world.visited.filter((id): id is string => typeof id === 'string')
-        : [],
+      visited: strings(world.visited),
+      metNpcs: strings(world.metNpcs),
+    },
+    quests: {
+      active: (Array.isArray(quests.active) ? quests.active : []).filter(isRecord).flatMap((q) =>
+        typeof q.id === 'string' && typeof q.acceptedAt === 'string'
+          ? [
+              {
+                id: q.id,
+                acceptedAt: q.acceptedAt,
+                baseline: Math.max(0, Number(q.baseline) || 0),
+              },
+            ]
+          : [],
+      ),
+      claimed: (Array.isArray(quests.claimed) ? quests.claimed : [])
+        .filter(isRecord)
+        .flatMap((q) =>
+          typeof q.id === 'string' && typeof q.claimedAt === 'string'
+            ? [
+                {
+                  id: q.id,
+                  period: typeof q.period === 'string' ? q.period : null,
+                  claimedAt: q.claimedAt,
+                },
+              ]
+            : [],
+        ),
     },
     settings: {
       sound: typeof settings.sound === 'boolean' ? settings.sound : base.settings.sound,

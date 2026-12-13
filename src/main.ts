@@ -7,20 +7,32 @@ import './styles/controls.css';
 import './styles/ui.css';
 import './styles/creator.css';
 import './styles/panels.css';
+import './styles/hud.css';
 
+import { createDemoLibrary } from './content/demo-books.js';
+import { NPCS, type NpcId } from './content/npcs.js';
+import { rewardBookForLevel } from './content/reward-books.js';
 import { createGameStore } from './core/game-store.js';
+import { createBook } from './core/rules/books.js';
+import { npcAlert } from './core/rules/quests.js';
+import { levelFromXp } from './core/rules/xp.js';
 import { createGame } from './game/engine.js';
+import { ZONES } from './game/map.js';
 import { getSeason } from './game/season.js';
 import { SaveError } from './save/save-file.js';
 import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
-import { createDemoLibrary } from './content/demo-books.js';
 import { createCharacterCreator } from './ui/character-creator.js';
+import { createDialogue } from './ui/dialogue.js';
+import { createHint } from './ui/hint.js';
+import { createHud } from './ui/hud.js';
+import { createLevelUp } from './ui/level-up.js';
 import { PANELS } from './ui/panels/index.js';
 import { createPanelHost } from './ui/panels/panel-host.js';
-import { createHint } from './ui/hint.js';
+import { createQuestLog } from './ui/quest-log.js';
 import { createSettings } from './ui/settings.js';
 import { createToaster } from './ui/toast.js';
+import { createVillagers } from './ui/villagers.js';
 
 function requireElement<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
@@ -37,11 +49,14 @@ function pickStorage(): { storage: SaveStorage; persistent: boolean } {
 
 async function start() {
   const params = new URLSearchParams(window.location.search);
+  // ?debug shows the frame rate; ?debug=collisions also paints solid tiles red
   const debug = params.has('debug');
+  const showCollisions = params.get('debug') === 'collisions';
   const toaster = createToaster();
   const store = createGameStore();
   const { storage, persistent } = pickStorage();
 
+  // ---- Load the save ----------------------------------------------------------
   const saves = createSaveManager({
     store,
     storage,
@@ -51,7 +66,6 @@ async function start() {
         'error',
       ),
   });
-
   try {
     await saves.load();
   } catch (error) {
@@ -70,9 +84,18 @@ async function start() {
   const fpsElement = requireElement('fps', HTMLOutputElement);
   fpsElement.hidden = !debug;
 
+  // ---- Keyboard control is off while any window or conversation is open ---------
+  const blockers = new Set<string>();
+  const block = (name: string) => (open: boolean) => {
+    if (open) blockers.add(name);
+    else blockers.delete(name);
+    game.setInputEnabled(blockers.size === 0);
+  };
+
+  // ---- The game ------------------------------------------------------------------
   const game = createGame(requireElement('game', HTMLCanvasElement), {
     season: getSeason(new Date(), params.get('season')),
-    debug,
+    debug: showCollisions,
     fpsElement: debug ? fpsElement : null,
     startPosition: store.getState().world.position,
     level: currentLevel(),
@@ -85,29 +108,31 @@ async function start() {
       if (panel === 'wardrobe') openCreator('edit');
       else panels.open(PANELS[panel]);
     },
+    onTalk: (npc) => void villagers.talkTo(npc),
+    onQuestLog: () => questLog.open(),
   });
 
   // Development only, with ?debug: lets automated tests move around quickly
-  if (import.meta.env.DEV && debug) {
-    Object.assign(window, { __readingVillage: { game, store } });
-  }
+  if (import.meta.env.DEV && debug) Object.assign(window, { __readingVillage: { game, store } });
 
+  // ---- Windows and conversations ----------------------------------------------------
+  const dialogue = createDialogue(stage, block('dialogue'));
+  const villagers = createVillagers(store, dialogue, toaster);
+  const questLog = createQuestLog(store, toaster, block('quests'));
+  const levelUp = createLevelUp(block('level-up'));
+  const hud = createHud(stage, { onOpenQuests: () => questLog.open() });
   const panels = createPanelHost({
     store,
     toaster,
-    onOpenChange: (open) => game.setInputEnabled(!open),
+    onOpenChange: block('panel'),
     onLeaveBuilding: () => game.leaveBuilding(),
   });
+
   const addDemo = () =>
     store.dispatch({ type: 'books/demoAdded', ...createDemoLibrary(new Date()) });
-  store.subscribe((state, previous) => {
-    game.setLevel(currentLevel());
-    if (state.profile.appearance !== previous.profile.appearance)
-      game.setAppearance(state.profile.appearance);
-  });
 
   const creator = createCharacterCreator({
-    onOpenChange: (open) => game.setInputEnabled(!open),
+    onOpenChange: block('creator'),
     onSubmit: ({ name, appearance, mode }) => {
       if (mode === 'create') {
         store.dispatch({
@@ -118,32 +143,82 @@ async function start() {
         });
         addDemo(); // a few classics so the village is not empty
         toaster.show(`Welcome to the village, ${name}!`, 'success');
+        void villagers.welcome();
       } else {
         store.dispatch({ type: 'profile/updated', name, appearance });
         toaster.show('Your look is saved.', 'success');
       }
     },
   });
-  const openCreator = (mode: 'create' | 'edit') => {
+  function openCreator(mode: 'create' | 'edit') {
     const { name, appearance } = store.getState().profile;
     creator.open(mode, { name, appearance });
-  };
-  // First visit: the traveler must be created before playing
-  if (!store.getState().profile.createdAt) openCreator('create');
+  }
 
   createSettings({
+    store,
     saves,
     toaster,
     mount: requireElement('toolbar', HTMLDivElement),
-    onOpenChange: (open) => game.setInputEnabled(!open),
+    onOpenChange: block('settings'),
     // Simplest safe way to start over with new data: reload the page
     onGameReplaced: () => window.location.reload(),
     onEditCharacter: () => openCreator('edit'),
     onAddDemo: addDemo,
-    store,
   });
 
-  // Save right away when the tab is hidden or closed
+  // ---- React to every change in the game state -----------------------------------------
+  const npcIds = Object.keys(NPCS) as NpcId[];
+  function syncWorld() {
+    const state = store.getState();
+    const now = new Date();
+    hud.update(state, now);
+    game.setNpcAlerts(Object.fromEntries(npcIds.map((id) => [id, npcAlert(id, state, now)])));
+  }
+
+  /** A new level: add the reward classic(s), open zones, celebrate. */
+  function celebrate(from: number, to: number) {
+    const now = new Date();
+    const known = new Set(store.getState().books.map((b) => b.id));
+    for (let level = from + 1; level <= to; level++) {
+      const reward = rewardBookForLevel(level);
+      if (reward && !known.has(reward.id)) {
+        const book = createBook(
+          {
+            title: reward.title,
+            author: reward.author,
+            totalPages: reward.pages,
+            color: reward.color,
+          },
+          reward.id,
+          now,
+        );
+        store.dispatch({ type: 'books/added', books: [book] });
+      }
+    }
+    const info = levelFromXp(store.getState().progress.xp);
+    levelUp.show(to, {
+      book: rewardBookForLevel(to) ?? null,
+      zones: ZONES.filter((z) => z.level > from && z.level <= to),
+      xpToNext: info.needed - info.current,
+    });
+  }
+
+  store.subscribe((state, previous) => {
+    game.setLevel(currentLevel());
+    if (state.profile.appearance !== previous.profile.appearance)
+      game.setAppearance(state.profile.appearance);
+    if (state.progress.level > previous.progress.level && previous.profile.createdAt) {
+      celebrate(previous.progress.level, state.progress.level);
+    }
+    syncWorld();
+  });
+  syncWorld();
+
+  // ---- First visit: the traveler must be created before playing -----------------------
+  if (!store.getState().profile.createdAt) openCreator('create');
+
+  // ---- Save right away when the tab is hidden or closed ----------------------------------
   const flush = () => void saves.flush();
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => {

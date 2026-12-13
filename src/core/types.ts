@@ -60,6 +60,27 @@ export interface WorldState {
   /** Where the player stood when the game was last saved. */
   position: Point | null;
   visited: string[];
+  /** Villagers the player has talked to at least once. */
+  metNpcs: string[];
+}
+
+export interface ActiveQuest {
+  id: string;
+  acceptedAt: string;
+  /** The player's total for this goal when they accepted, so earlier reading does not count. */
+  baseline: number;
+}
+
+export interface ClaimedQuest {
+  id: string;
+  /** Day or week key for daily and weekly quests; null for story quests. */
+  period: string | null;
+  claimedAt: string;
+}
+
+export interface QuestState {
+  active: ActiveQuest[];
+  claimed: ClaimedQuest[];
 }
 
 export interface Settings {
@@ -73,5 +94,6 @@ export interface GameState {
   books: Book[];
   readingLog: ReadingEntry[];
   world: WorldState;
+  quests: QuestState;
   settings: Settings;
 }

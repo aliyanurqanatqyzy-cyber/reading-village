@@ -1,7 +1,19 @@
 import type { Action } from './actions.js';
 import { createInitialState } from './initial-state.js';
 import { clampPages } from './rules/books.js';
+import { REWARDS, addReward } from './rules/xp.js';
 import type { Book, GameState } from './types.js';
+
+/** Gives the finish-a-book reward when a book has just moved to the shelf. */
+function rewardFinish(before: GameState, after: GameState, id: string): GameState {
+  const was = before.books.find((b) => b.id === id)?.status;
+  const now = after.books.find((b) => b.id === id)?.status;
+  if (was === 'finished' || now !== 'finished') return after;
+  return {
+    ...after,
+    progress: addReward(after.progress, REWARDS.finishBook.xp, REWARDS.finishBook.coins),
+  };
+}
 
 /** Applies a change to one book; returns the same state if the book does not exist. */
 function updateBook(state: GameState, id: string, change: (book: Book) => Book): GameState {
@@ -70,13 +82,15 @@ export function reducer(state: GameState, action: Action): GameState {
         book.status === 'want' ? { ...book, status: 'reading' } : book,
       );
 
-    case 'books/finished':
-      return updateBook(state, action.id, (book) => ({
+    case 'books/finished': {
+      const next = updateBook(state, action.id, (book) => ({
         ...book,
         status: 'finished',
         currentPage: book.totalPages,
         finishedAt: book.finishedAt ?? action.date,
       }));
+      return rewardFinish(state, next, action.id);
+    }
 
     case 'books/rated':
       return updateBook(state, action.id, (book) => ({ ...book, rating: action.rating }));
@@ -125,8 +139,48 @@ export function reducer(state: GameState, action: Action): GameState {
         pages,
         minutes: Math.max(0, Math.round(action.minutes)),
       };
-      return { ...next, readingLog: [...next.readingLog, entry] };
+      const withLog = {
+        ...next,
+        readingLog: [...next.readingLog, entry],
+        progress: addReward(next.progress, pages * REWARDS.xpPerPage),
+      };
+      return rewardFinish(state, withLog, book.id);
     }
+
+    case 'quests/accepted':
+      if (state.quests.active.some((q) => q.id === action.id)) return state;
+      return {
+        ...state,
+        quests: {
+          ...state.quests,
+          active: [
+            ...state.quests.active,
+            { id: action.id, acceptedAt: action.acceptedAt, baseline: action.baseline },
+          ],
+        },
+      };
+
+    case 'quests/claimed': {
+      const already = state.quests.claimed.some(
+        (q) => q.id === action.id && q.period === action.period,
+      );
+      if (already) return state;
+      return {
+        ...state,
+        progress: addReward(state.progress, action.xp, action.coins),
+        quests: {
+          active: state.quests.active.filter((q) => q.id !== action.id),
+          claimed: [
+            ...state.quests.claimed,
+            { id: action.id, period: action.period, claimedAt: action.claimedAt },
+          ],
+        },
+      };
+    }
+
+    case 'npcs/met':
+      if (state.world.metNpcs.includes(action.id)) return state;
+      return { ...state, world: { ...state.world, metNpcs: [...state.world.metNpcs, action.id] } };
 
     case 'world/playerMoved': {
       const { x, y } = action.position;

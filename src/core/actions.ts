@@ -30,6 +30,16 @@ export type Action =
       minutes: number;
       date: string;
     }
+  | { type: 'quests/accepted'; id: string; acceptedAt: string; baseline: number }
+  | {
+      type: 'quests/claimed';
+      id: string;
+      period: string | null;
+      claimedAt: string;
+      xp: number;
+      coins: number;
+    }
+  | { type: 'npcs/met'; id: string }
   | { type: 'world/playerMoved'; position: Point }
   | { type: 'world/placeVisited'; placeId: string }
   | { type: 'settings/updated'; changes: Partial<Settings> };

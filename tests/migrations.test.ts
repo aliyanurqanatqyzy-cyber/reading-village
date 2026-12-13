@@ -30,6 +30,29 @@ describe('migrateSave', () => {
     expect(state.world.position).toEqual({ x: 268, y: 504 });
   });
 
+  it('upgrades a version 2 save: quests start empty, the character is kept', () => {
+    const v2 = {
+      schemaVersion: 2,
+      savedAt: '2026-12-14T10:00:00.000Z',
+      state: {
+        profile: {
+          name: 'Juniper',
+          createdAt: '2026-12-14T09:00:00.000Z',
+          appearance: { ...DEFAULT_APPEARANCE, style: 'braid' },
+        },
+        progress: { level: 1, xp: 30, coins: 0 },
+        books: [],
+        readingLog: [],
+        world: { position: null, visited: ['cabin'] },
+        settings: { sound: false, theme: 'day' },
+      },
+    };
+    const state = migrateSave(v2);
+    expect(state.quests).toEqual({ active: [], claimed: [] });
+    expect(state.world).toMatchObject({ visited: ['cabin'], metNpcs: [] });
+    expect(state.profile.appearance.style).toBe('braid');
+  });
+
   it('runs every migration in order from the old version to the target', () => {
     const migrations: Record<number, Migration> = {
       1: (s) => ({ ...s, profile: { name: 'From v1' } }),
@@ -76,7 +99,7 @@ describe('normalizeState', () => {
     });
     expect(state.profile.name).toBe('');
     expect(state.progress).toEqual({ level: 1, xp: 0, coins: 7 });
-    expect(state.world).toEqual({ position: null, visited: ['cabin'] });
+    expect(state.world).toEqual({ position: null, visited: ['cabin'], metNpcs: [] });
     expect(state.settings).toEqual({ sound: false, theme: 'day' });
   });
 });

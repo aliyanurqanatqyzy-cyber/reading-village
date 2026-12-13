@@ -16,6 +16,8 @@ import {
   type PanelId,
 } from './interiors.js';
 import { createLoop } from './loop.js';
+import { buildNpcArt, createNpcs, drawNpc, updateNpcs, type Alert } from './npc.js';
+import type { NpcId } from '../content/npcs.js';
 import {
   T,
   computeLockMask,
@@ -79,6 +81,10 @@ export interface GameOptions {
   onEnterBuilding?: (building: BuildingId) => void;
   /** The player used a piece of furniture that opens a panel. */
   onOpenPanel?: (panel: PanelId, building: BuildingId) => void;
+  /** The player pressed E next to a villager. */
+  onTalk?: (npc: NpcId) => void;
+  /** The player pressed J. */
+  onQuestLog?: () => void;
 }
 
 export interface Game {
@@ -90,6 +96,8 @@ export interface Game {
   setAppearance(appearance: Appearance): void;
   /** Walks the player out of the building they are in (if any). */
   leaveBuilding(): void;
+  /** Shows "!" above villagers who have news or a reward. */
+  setNpcAlerts(alerts: Partial<Record<NpcId, Alert>>): void;
   /** For tests and debugging: where the player is, and a way to jump in the village. */
   debugInfo(): { scene: string; x: number; y: number };
   teleport(x: number, y: number): void;
@@ -209,10 +217,33 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       );
     },
   };
-  const entities = [playerDrawable];
+  // ---- Villagers (outdoors only) ----------------------------------------------------
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const npcs = createNpcs();
+  const npcArt = buildNpcArt();
+  const npcDrawables: Drawable[] = npcs.map((npc) => ({
+    get sortY() {
+      return npc.y + (npc.def.kind === 'owl' ? 1 : 0); // the owl sits in front of its perch
+    },
+    draw: (ctx) => drawNpc(ctx, npc, npcArt, reducedMotion),
+  }));
+  const talkSpots: Spot[] = npcs.map((npc) => ({
+    get x() {
+      return npc.x;
+    },
+    get y() {
+      return npc.y;
+    },
+    radius: 22,
+    hint: () => `Press E to talk to ${npc.def.name}`,
+    use: () => options.onTalk?.(npc.def.id),
+  }));
+  village.spots.push(...talkSpots);
+
+  const outdoorEntities = [playerDrawable, ...npcDrawables];
+  const indoorEntities = [playerDrawable];
 
   // ---- Moving between scenes, with a short fade --------------------------------
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let fade = 0;
   let fading: { phase: 'out' | 'in'; then?: () => void } | null = null;
 
@@ -272,9 +303,10 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     }
   }
 
-  input.onInteract(() => {
+  input.onAction('interact', () => {
     if (!fading) nearest?.use?.();
   });
+  input.onAction('quests', () => options.onQuestLog?.());
 
   // ---- Weather (only outdoors) ------------------------------------------------------
   const weather = createWeather({
@@ -315,6 +347,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     });
 
     if (scene === village) {
+      updateNpcs(npcs, dt, player, reducedMotion);
       viewRect.x = camera.x;
       viewRect.y = camera.y;
       viewRect.w = renderer.view.width;
@@ -347,7 +380,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       camera,
       ground: scene.ground,
       props: scene.props,
-      entities,
+      entities: scene === village ? outdoorEntities : indoorEntities,
       overlay: scene.overlay,
       effects: scene === village ? outdoorEffects : noEffects,
       background: scene.background,
@@ -368,6 +401,9 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       playerFrames = buildPlayerFrames(next);
     },
     leaveBuilding: () => goOutside(),
+    setNpcAlerts(alerts) {
+      for (const npc of npcs) npc.alert = alerts[npc.def.id] ?? null;
+    },
     debugInfo: () => ({ scene: scene.id, x: Math.round(player.x), y: Math.round(player.y) }),
     teleport(x, y) {
       if (scene !== village) return;

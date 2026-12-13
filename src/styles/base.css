@@ -52,8 +52,8 @@ body {
 
 .fps {
   position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: rgba(27, 34, 56, 0.7);

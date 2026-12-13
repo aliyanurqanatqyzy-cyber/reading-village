@@ -52,6 +52,12 @@ const DEMO = [
 
 export const DEMO_BOOK_IDS: readonly string[] = DEMO.map((b) => b.id);
 
+/** Demo books that start out already finished. Finishing them earns nothing. */
+export const DEMO_PREFINISHED: ReadonlySet<string> = new Set(['demo-treasure', 'demo-princess']);
+
+/** The made-up reading history that comes with the demo, as opposed to reading the player logs. */
+export const isDemoEntry = (entry: { id: string }) => entry.id.startsWith('demo-log-');
+
 const daysAgo = (now: Date, days: number) => {
   const d = new Date(now);
   d.setDate(d.getDate() - days);

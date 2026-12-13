@@ -12,7 +12,9 @@ const MOVE_KEYS: Readonly<Record<string, Direction>> = Object.freeze({
 });
 
 const RUN_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
-const INTERACT_KEYS = new Set(['KeyE']);
+/** Single-press keys. More (M for the map, Q for emotes) come in later steps. */
+export type InputAction = 'interact' | 'quests';
+const ACTION_KEYS: Readonly<Record<string, InputAction>> = { KeyE: 'interact', KeyJ: 'quests' };
 
 /** True when the user is typing in a form field, so game keys must not react. */
 export function isTypingTarget(target: EventTarget | null): boolean {
@@ -24,8 +26,8 @@ export interface Input {
   /** Direction the player wants to move, each axis -1, 0 or 1. The object is reused. */
   getMove(): Readonly<Point>;
   isRunning(): boolean;
-  /** Called when the player presses E (interact). */
-  onInteract(handler: () => void): void;
+  /** Called when the player presses an action key (E to interact, J for quests). */
+  onAction(action: InputAction, handler: () => void): void;
   setEnabled(value: boolean): void;
   destroy(): void;
 }
@@ -36,7 +38,7 @@ export function createInput(target: Window = window): Input {
   const run = new Set<string>();
   const move: Point = { x: 0, y: 0 }; // reused every frame to avoid garbage
   let enabled = true;
-  let interact: (() => void) | null = null;
+  const handlers = new Map<InputAction, () => void>();
 
   function onKeyDown(event: KeyboardEvent) {
     if (!enabled || isTypingTarget(event.target)) return;
@@ -46,9 +48,18 @@ export function createInput(target: Window = window): Input {
       event.preventDefault(); // stop arrow keys from scrolling the page
     } else if (RUN_KEYS.has(event.code)) {
       run.add(event.code);
-    } else if (INTERACT_KEYS.has(event.code) && !event.repeat) {
-      event.preventDefault();
-      interact?.();
+    } else if (
+      ACTION_KEYS[event.code] &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const handler = handlers.get(ACTION_KEYS[event.code] as InputAction);
+      if (handler) {
+        event.preventDefault();
+        handler();
+      }
     }
   }
 
@@ -74,8 +85,8 @@ export function createInput(target: Window = window): Input {
       return move;
     },
     isRunning: () => run.size > 0,
-    onInteract(handler) {
-      interact = handler;
+    onAction(action, handler) {
+      handlers.set(action, handler);
     },
     setEnabled(value) {
       enabled = value;

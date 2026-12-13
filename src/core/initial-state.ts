@@ -8,7 +8,8 @@ export function createInitialState(): GameState {
     progress: { level: 1, xp: 0, coins: 0 },
     books: [],
     readingLog: [],
-    world: { position: null, visited: [] },
+    world: { position: null, visited: [], metNpcs: [] },
+    quests: { active: [], claimed: [] },
     settings: { sound: false, theme: 'day' },
   };
 }

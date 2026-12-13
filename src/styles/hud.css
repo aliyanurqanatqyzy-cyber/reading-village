@@ -1,0 +1,445 @@
+/* ------------------------------------------------------------------ */
+/* HUD: level, XP and reading stats                                    */
+/* ------------------------------------------------------------------ */
+
+.hud {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  max-width: calc(100vw - 12rem);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.hud__level {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* The level badge: the one bold, colourful thing in the HUD */
+.hud__level-badge {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--building-observatory);
+  box-shadow: 0 3px 0 var(--ink);
+  color: #fff;
+  line-height: 1;
+}
+
+.hud__level-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.hud__level-number {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.hud__xp {
+  display: grid;
+  gap: 2px;
+}
+
+.hud__xp-track {
+  width: 120px;
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.hud__xp-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6c5ce7, #b983ff);
+  transition: width 400ms ease-out;
+}
+
+.hud__xp-text {
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud__stat {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Quest tracker (top right, under the toolbar)                        */
+/* ------------------------------------------------------------------ */
+
+.tracker {
+  position: absolute;
+  top: calc(var(--space-4) + 52px);
+  right: var(--space-4);
+  width: 15rem;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-sm);
+}
+
+.tracker__title {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: var(--space-1);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tracker__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracker__quest {
+  display: grid;
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--building-library);
+}
+
+.tracker__quest--ready {
+  border-left-color: #18b892;
+}
+
+.tracker__name {
+  font-weight: 700;
+}
+
+.tracker__progress,
+.tracker__empty {
+  color: var(--color-text-muted);
+}
+
+.tracker__quest--ready .tracker__progress {
+  color: #0b6b53;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dialogue box                                                         */
+/* ------------------------------------------------------------------ */
+
+.dialogue {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-6);
+  z-index: 3;
+  width: min(620px, calc(100vw - 2rem));
+  padding: var(--space-6) var(--space-6) var(--space-4);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow:
+    0 4px 0 var(--ink),
+    var(--shadow-card);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.dialogue__name {
+  position: absolute;
+  top: 0;
+  left: var(--space-4);
+  margin: 0;
+  padding: 2px 12px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--lamplight);
+  font-family: var(--font-display);
+  font-weight: 600;
+  transform: translateY(-60%);
+}
+
+.dialogue__text {
+  min-height: 3em;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+}
+
+.dialogue__source {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+.dialogue__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.dialogue__choices {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.dialogue__next {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 var(--text-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.dialogue__next [aria-hidden] {
+  display: inline-block;
+  animation: nudge 900ms ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Quest log                                                            */
+/* ------------------------------------------------------------------ */
+
+.quest-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quest {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 5px solid var(--building-library);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.quest--ready {
+  border-left-color: #18b892;
+}
+
+.quest--available {
+  border-left-color: var(--lamplight);
+}
+
+.quest--claimed {
+  opacity: 0.7;
+}
+
+.quest__head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quest__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.quest__task,
+.quest__reward,
+.quest__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.quest__progress {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.quest__track {
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.quest__fill {
+  display: block;
+  height: 100%;
+  background: var(--building-library);
+}
+
+.quest--ready .quest__fill {
+  background: #18b892;
+}
+
+.quest__count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.quest .btn {
+  justify-self: start;
+}
+
+.badge--quest-available {
+  background: #fff1c2;
+  color: #7a5200;
+}
+
+.badge--quest-active {
+  background: #dfe8ff;
+  color: #1f4bb3;
+}
+
+.badge--quest-ready {
+  background: #d7f5ea;
+  color: #0b6b53;
+}
+
+.badge--quest-claimed {
+  background: #ecefe8;
+  color: #4f5d73;
+}
+
+.book-row__link {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--building-library);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ */
+/* Level up                                                             */
+/* ------------------------------------------------------------------ */
+
+.modal--celebrate {
+  width: min(480px, calc(100vw - 2rem));
+  overflow: hidden;
+  text-align: center;
+}
+
+.modal--celebrate .modal__body {
+  position: relative;
+  justify-items: center;
+}
+
+.level-up__number {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin: 0;
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  background: var(--building-observatory);
+  box-shadow: 0 5px 0 var(--ink);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 600;
+}
+
+.level-up__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: 8px;
+  height: 12px;
+  background: var(--c);
+  transform: rotate(var(--r));
+  animation: confetti-fall 1.8s var(--delay) cubic-bezier(0.3, 0.6, 0.6, 1) forwards;
+}
+
+@keyframes confetti-fall {
+  to {
+    top: 110%;
+    transform: rotate(calc(var(--r) + 540deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__xp-fill {
+    transition: none;
+  }
+
+  .dialogue__next [aria-hidden] {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .hud {
+    max-width: calc(100vw - 2rem);
+  }
+
+  .tracker {
+    display: none;
+  }
+}

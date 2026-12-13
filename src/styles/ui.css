@@ -6,6 +6,7 @@
   position: absolute;
   top: var(--space-4);
   right: var(--space-4);
+  z-index: 2;
   display: flex;
   gap: var(--space-2);
 }
