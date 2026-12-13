@@ -333,6 +333,12 @@ async function start() {
     if (state.progress.level > previous.progress.level && previous.profile.createdAt) {
       celebrate(previous.progress.level, state.progress.level);
     }
+    // Rewards and new books are saved at once, so closing the tab right away never loses them
+    const important =
+      state.progress.level !== previous.progress.level ||
+      state.quests.claimed.length !== previous.quests.claimed.length ||
+      state.books.length !== previous.books.length;
+    if (important) void saves.flush();
     syncWorld();
     // Only after the character exists, so nothing is announced behind the creator
     if (state.profile.createdAt) checkAchievements();

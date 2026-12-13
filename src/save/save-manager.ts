@@ -33,7 +33,7 @@ export interface SaveManager {
 export function createSaveManager({
   store,
   storage,
-  delayMs = 1000,
+  delayMs = 300,
   onError,
 }: SaveManagerOptions): SaveManager {
   let timer: ReturnType<typeof setTimeout> | null = null;

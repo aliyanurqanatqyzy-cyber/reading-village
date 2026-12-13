@@ -21,7 +21,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tests/**', '*.config.{js,ts}'],
+    files: ['tests/**', '*.config.{js,ts}', 'playwright.config.ts'],
     languageOptions: { globals: { ...globals.node } },
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
