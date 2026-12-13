@@ -1,4 +1,9 @@
-import type { Appearance, GameState, Point, Settings } from './types.js';
+import type { Appearance, Book, GameState, Point, ReadingEntry, Settings } from './types.js';
+
+/** Fields of a book the player may edit. */
+export type BookChanges = Partial<
+  Pick<Book, 'title' | 'author' | 'totalPages' | 'color' | 'status'>
+>;
 
 /**
  * Every change to the game state is described by one of these actions.
@@ -9,6 +14,22 @@ export type Action =
   | { type: 'game/reset' }
   | { type: 'profile/created'; name: string; appearance: Appearance; createdAt: string }
   | { type: 'profile/updated'; name: string; appearance: Appearance }
+  | { type: 'books/added'; books: Book[] }
+  | { type: 'books/updated'; id: string; changes: BookChanges }
+  | { type: 'books/removed'; id: string }
+  | { type: 'books/started'; id: string }
+  | { type: 'books/finished'; id: string; date: string }
+  | { type: 'books/rated'; id: string; rating: number | null }
+  | { type: 'books/demoAdded'; books: Book[]; entries: ReadingEntry[] }
+  | { type: 'books/demoCleared' }
+  | {
+      type: 'pages/logged';
+      entryId: string;
+      bookId: string;
+      pages: number;
+      minutes: number;
+      date: string;
+    }
   | { type: 'world/playerMoved'; position: Point }
   | { type: 'world/placeVisited'; placeId: string }
   | { type: 'settings/updated'; changes: Partial<Settings> };

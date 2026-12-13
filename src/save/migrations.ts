@@ -1,5 +1,6 @@
 import { DEFAULT_APPEARANCE, sanitizeAppearance } from '../content/characters.js';
 import { createInitialState } from '../core/initial-state.js';
+import { sanitizeBook, sanitizeEntry } from '../core/rules/books.js';
 import type { GameState } from '../core/types.js';
 import { CURRENT_SCHEMA_VERSION, SaveError } from './save-file.js';
 
@@ -71,6 +72,8 @@ export function normalizeState(raw: UnknownRecord): GameState {
   const world = pick('world');
   const settings = pick('settings');
   const position = isRecord(world.position) ? world.position : null;
+  const books = uniqueById((Array.isArray(raw.books) ? raw.books : []).map(sanitizeBook));
+  const bookIds = new Set(books.map((b) => b.id));
 
   return {
     profile: {
@@ -83,9 +86,11 @@ export function normalizeState(raw: UnknownRecord): GameState {
       xp: num(progress.xp, 0),
       coins: Math.floor(num(progress.coins, 0)),
     },
-    // Books and the reading log get full validation in the step that adds them
-    books: Array.isArray(raw.books) ? (raw.books as GameState['books']) : [],
-    readingLog: Array.isArray(raw.readingLog) ? (raw.readingLog as GameState['readingLog']) : [],
+    books,
+    // Entries for books that no longer exist are dropped
+    readingLog: (Array.isArray(raw.readingLog) ? raw.readingLog : [])
+      .map(sanitizeEntry)
+      .filter((e): e is NonNullable<typeof e> => e !== null && bookIds.has(e.bookId)),
     world: {
       position:
         position && typeof position.x === 'number' && typeof position.y === 'number'
@@ -100,4 +105,13 @@ export function normalizeState(raw: UnknownRecord): GameState {
       theme: settings.theme === 'night' ? 'night' : 'day',
     },
   };
+}
+
+function uniqueById<T extends { id: string }>(items: ReadonlyArray<T | null>): T[] {
+  const seen = new Set<string>();
+  return items.filter((item): item is T => {
+    if (!item || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
 }

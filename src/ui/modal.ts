@@ -17,6 +17,7 @@ export interface Modal {
   /** Open the modal. With dismissible: false there is no close button, and Esc does nothing. */
   open(options?: { dismissible?: boolean }): void;
   setTitle(text: string): void;
+  setAccent(color: string): void;
   close(): void;
   destroy(): void;
 }
@@ -112,6 +113,9 @@ export function createModal({
     },
     setTitle(text) {
       heading.textContent = text;
+    },
+    setAccent(color) {
+      dialog.style.setProperty('--modal-accent', color);
     },
     destroy() {
       dialog.removeEventListener('keydown', onKeyDown);

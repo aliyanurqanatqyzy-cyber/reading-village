@@ -12,6 +12,7 @@ const MOVE_KEYS: Readonly<Record<string, Direction>> = Object.freeze({
 });
 
 const RUN_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
+const INTERACT_KEYS = new Set(['KeyE']);
 
 /** True when the user is typing in a form field, so game keys must not react. */
 export function isTypingTarget(target: EventTarget | null): boolean {
@@ -23,16 +24,19 @@ export interface Input {
   /** Direction the player wants to move, each axis -1, 0 or 1. The object is reused. */
   getMove(): Readonly<Point>;
   isRunning(): boolean;
+  /** Called when the player presses E (interact). */
+  onInteract(handler: () => void): void;
   setEnabled(value: boolean): void;
   destroy(): void;
 }
 
-/** Keyboard state for movement. Action keys (E, M, Q, J, Esc) are added in later steps. */
+/** Keyboard state for movement, and E to interact. More action keys come in later steps. */
 export function createInput(target: Window = window): Input {
   const held = new Set<Direction>();
   const run = new Set<string>();
   const move: Point = { x: 0, y: 0 }; // reused every frame to avoid garbage
   let enabled = true;
+  let interact: (() => void) | null = null;
 
   function onKeyDown(event: KeyboardEvent) {
     if (!enabled || isTypingTarget(event.target)) return;
@@ -42,6 +46,9 @@ export function createInput(target: Window = window): Input {
       event.preventDefault(); // stop arrow keys from scrolling the page
     } else if (RUN_KEYS.has(event.code)) {
       run.add(event.code);
+    } else if (INTERACT_KEYS.has(event.code) && !event.repeat) {
+      event.preventDefault();
+      interact?.();
     }
   }
 
@@ -67,6 +74,9 @@ export function createInput(target: Window = window): Input {
       return move;
     },
     isRunning: () => run.size > 0,
+    onInteract(handler) {
+      interact = handler;
+    },
     setEnabled(value) {
       enabled = value;
       if (!value) clear();

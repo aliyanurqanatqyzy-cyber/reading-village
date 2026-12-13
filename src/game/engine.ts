@@ -1,25 +1,67 @@
-import { TILE, WORLD_W, WORLD_H } from './constants.js';
-import { T, computeLockMask, createVillageMap, zoneById } from './map.js';
-import { buildFog } from './fog.js';
-import { createWeather } from './particles.js';
-import { WORLD_PALETTES } from './palette.js';
-import { createCollisionWorld } from './collision.js';
-import { createPlayer, updatePlayer } from './player.js';
-import { createCamera, updateCamera } from './camera.js';
-import { createInput } from './input.js';
-import { createLoop } from './loop.js';
-import { createRenderer } from './renderer.js';
-import { createWorldArt } from './world-art.js';
-import { buildPlayerFrames } from './player-art.js';
 import type { Appearance } from '../core/types.js';
-import type { Drawable, Point, Season } from './types.js';
+import { createCamera, updateCamera } from './camera.js';
+import { createCollisionWorld, type CollisionWorld } from './collision.js';
+import { TILE } from './constants.js';
+import { buildFog } from './fog.js';
+import { createInput } from './input.js';
+import { buildRoomArt } from './interior-art.js';
+import {
+  EXIT_MAT,
+  ROOMS,
+  ROOM_COLS,
+  ROOM_ROWS,
+  ROOM_SPAWN,
+  roomBlocked,
+  useSpot,
+  type PanelId,
+} from './interiors.js';
+import { createLoop } from './loop.js';
+import {
+  T,
+  computeLockMask,
+  createVillageMap,
+  zoneById,
+  type Building,
+  type BuildingId,
+} from './map.js';
+import { WORLD_PALETTES } from './palette.js';
+import { createWeather } from './particles.js';
+import { buildPlayerFrames } from './player-art.js';
+import { createPlayer, updatePlayer } from './player.js';
+import { createRenderer } from './renderer.js';
+import type { Direction, Drawable, PlacedSprite, Point, Rect, Season } from './types.js';
+import { createWorldArt } from './world-art.js';
 
 /** How often the game reports the player's position (for saving). */
 const REPORT_POSITION_EVERY = 1; // seconds
-/** How close (px) the player must be to a sign to read it. */
-const HINT_RADIUS = 26;
 /** A lilac-blue mist: it stands out from snow in winter and from grass in summer. */
 const FOG_TINT = '#DCE2F4';
+/** Seconds for each half of the fade when walking through a door. */
+const FADE_TIME = 0.18;
+
+/** Something the player can read or use when standing close to it. */
+interface Spot {
+  x: number;
+  y: number;
+  radius: number;
+  /** Text shown while the player is close; null hides the hint. */
+  hint(): string | null;
+  /** What E does here. Undefined means it is only for reading. */
+  use?: () => void;
+}
+
+/** A place the player can be in: the village or one room. */
+interface SceneState {
+  id: 'village' | BuildingId;
+  ground: HTMLCanvasElement;
+  props: PlacedSprite[];
+  overlay: HTMLCanvasElement | null;
+  world: CollisionWorld;
+  background: string;
+  spots: Spot[];
+  /** Stepping here leaves the room. */
+  exit: Rect | null;
+}
 
 export interface GameOptions {
   season: Season;
@@ -31,8 +73,12 @@ export interface GameOptions {
   level: number;
   appearance: Appearance;
   onPlayerMoved?: (position: Point) => void;
-  /** Called with a short text when the player stands near something to read, or null. */
+  /** Called with a short text when the player stands near something to read or use, or null. */
   onHint?: (text: string | null) => void;
+  /** The player walked into a building. */
+  onEnterBuilding?: (building: BuildingId) => void;
+  /** The player used a piece of furniture that opens a panel. */
+  onOpenPanel?: (panel: PanelId, building: BuildingId) => void;
 }
 
 export interface Game {
@@ -42,52 +88,115 @@ export interface Game {
   setLevel(level: number): void;
   /** Redraws the player with a new look. */
   setAppearance(appearance: Appearance): void;
+  /** Walks the player out of the building they are in (if any). */
+  leaveBuilding(): void;
+  /** For tests and debugging: where the player is, and a way to jump in the village. */
+  debugInfo(): { scene: string; x: number; y: number };
+  teleport(x: number, y: number): void;
   destroy(): void;
 }
 
 /** Starts the game on a canvas. */
-export function createGame(
-  canvas: HTMLCanvasElement,
-  {
-    season,
-    debug = false,
-    fpsElement = null,
-    startPosition = null,
-    level,
-    appearance,
-    onPlayerMoved,
-    onHint,
-  }: GameOptions,
-): Game {
+export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Game {
+  const { season, debug = false, fpsElement = null, startPosition = null, appearance } = options;
   const palette = WORLD_PALETTES[season];
   const map = createVillageMap({ season });
   const art = createWorldArt(map, palette);
-  const world = createCollisionWorld(map);
+  const renderer = createRenderer(canvas);
+  const input = createInput(window);
+  const camera = createCamera();
 
+  let level = options.level;
   let playerFrames = buildPlayerFrames(appearance);
-  let props = art.propsForLevel(level);
-  let fog = buildFog(map, level, FOG_TINT);
-  let currentLevel = level;
-  world.setLocked(computeLockMask(map, level));
 
+  // ---- The village scene ---------------------------------------------------
+  const villageWorld = createCollisionWorld(map);
+  villageWorld.setLocked(computeLockMask(map, level));
+
+  const village: SceneState = {
+    id: 'village',
+    ground: art.ground,
+    props: art.propsForLevel(level),
+    overlay: buildFog(map, level, FOG_TINT),
+    world: villageWorld,
+    background: palette.waterDark,
+    exit: null,
+    spots: [
+      // Signs tell the player which level opens the way
+      ...map.signs.map((sign): Spot => {
+        const zone = zoneById(sign.leadsTo);
+        return {
+          x: sign.x,
+          y: sign.y,
+          radius: 26,
+          hint: () =>
+            level >= zone.level
+              ? `This way to ${zone.name}`
+              : `${zone.name} opens at level ${zone.level}`,
+        };
+      }),
+      // Doors
+      ...map.buildings.map((b): Spot => ({
+        x: b.door.x,
+        y: b.door.y + 8,
+        radius: 14,
+        hint: () => `Press E to enter ${b.name}`,
+        use: () => goInside(b),
+      })),
+    ],
+  };
+
+  // ---- Rooms, built the first time the player walks in ----------------------
+  const rooms = new Map<BuildingId, SceneState>();
+
+  function roomScene(building: Building): SceneState {
+    const cached = rooms.get(building.id);
+    if (cached) return cached;
+    const room = ROOMS[building.id];
+    const roomArt = buildRoomArt(room, palette);
+    const scene: SceneState = {
+      id: building.id,
+      ground: roomArt.ground,
+      props: roomArt.props,
+      overlay: null,
+      world: createCollisionWorld({
+        cols: ROOM_COLS,
+        rows: ROOM_ROWS,
+        blocked: roomBlocked(room),
+        rects: [],
+      }),
+      background: '#1D2B4F',
+      exit: EXIT_MAT,
+      spots: room.furniture.flatMap((item): Spot[] => {
+        const use = item.use;
+        if (!use) return [];
+        const { x, y } = useSpot(item);
+        return [
+          {
+            x,
+            y,
+            radius: Math.max(16, (item.w * TILE) / 2),
+            hint: () => `Press E to ${use.verb}`,
+            use: () => options.onOpenPanel?.(use.panel, building.id),
+          },
+        ];
+      }),
+    };
+    rooms.set(building.id, scene);
+    return scene;
+  }
+
+  // ---- Player ----------------------------------------------------------------
   // A saved position may be inside something new (the map changes between versions)
   const start =
-    startPosition && !world.isBlocked(startPosition.x - 5, startPosition.y - 5, 10, 5)
+    startPosition && !villageWorld.isBlocked(startPosition.x - 5, startPosition.y - 5, 10, 5)
       ? startPosition
       : map.spawn;
   const player = createPlayer(start.x, start.y);
-  const camera = createCamera();
-  const input = createInput(window);
-  const renderer = createRenderer(canvas);
-  const weather = createWeather({
-    season,
-    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    isWater: (x, y) => map.tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) === T.WATER,
-  });
-  const effects = [weather];
-  const viewRect = { x: 0, y: 0, w: 0, h: 0 }; // reused every frame
+  let scene = village;
+  /** The door we came in through, to come back out in front of it. */
+  let insideOf: Building | null = null;
 
-  // The player is drawn through a tiny object that the renderer sorts with the props
   const playerDrawable: Drawable = {
     sortY: player.y,
     draw(ctx) {
@@ -102,54 +211,125 @@ export function createGame(
   };
   const entities = [playerDrawable];
 
-  // Signs tell the player which level opens the way
-  const hints = map.signs.map((sign) => ({ x: sign.x, y: sign.y, zone: zoneById(sign.leadsTo) }));
-  let shownHint: string | null = null;
+  // ---- Moving between scenes, with a short fade --------------------------------
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let fade = 0;
+  let fading: { phase: 'out' | 'in'; then?: () => void } | null = null;
 
-  function updateHint() {
-    let text: string | null = null;
-    for (const hint of hints) {
-      if (Math.abs(hint.x - player.x) > HINT_RADIUS || Math.abs(hint.y - player.y) > HINT_RADIUS)
-        continue;
-      text =
-        currentLevel >= hint.zone.level
-          ? `This way to ${hint.zone.name}`
-          : `${hint.zone.name} opens at level ${hint.zone.level}`;
-      break;
+  function transition(swap: () => void) {
+    if (fading) return;
+    if (reducedMotion) {
+      swap();
+      return;
     }
+    fading = { phase: 'out', then: swap };
+  }
+
+  function moveTo(next: SceneState, position: Point, facing: Direction) {
+    scene = next;
+    player.x = position.x;
+    player.y = position.y;
+    player.direction = facing;
+    camera.ready = false; // jump the camera instead of sliding across
+    shownHint = undefined;
+  }
+
+  function goInside(building: Building) {
+    transition(() => {
+      insideOf = building;
+      moveTo(roomScene(building), ROOM_SPAWN, 'up');
+      options.onEnterBuilding?.(building.id);
+    });
+  }
+
+  function goOutside() {
+    const building = insideOf;
+    if (!building) return;
+    transition(() => {
+      insideOf = null;
+      moveTo(village, { x: building.door.x, y: building.door.y + 12 }, 'down');
+    });
+  }
+
+  // ---- Hints and the E key -------------------------------------------------------
+  let shownHint: string | null | undefined;
+  let nearest: Spot | null = null;
+
+  function updateSpots() {
+    nearest = null;
+    let best = Infinity;
+    for (const spot of scene.spots) {
+      const d = Math.hypot(spot.x - player.x, spot.y - player.y);
+      if (d <= spot.radius && d < best) {
+        best = d;
+        nearest = spot;
+      }
+    }
+    const text = nearest?.hint() ?? null;
     if (text !== shownHint) {
       shownHint = text;
-      onHint?.(text);
+      options.onHint?.(text);
     }
   }
-  const debugInfo = debug ? { world, bodies: [player] } : null;
 
+  input.onInteract(() => {
+    if (!fading) nearest?.use?.();
+  });
+
+  // ---- Weather (only outdoors) ------------------------------------------------------
+  const weather = createWeather({
+    season,
+    reducedMotion,
+    isWater: (x, y) => map.tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) === T.WATER,
+  });
+  const outdoorEffects = [weather];
+  const noEffects: never[] = [];
+  const viewRect = { x: 0, y: 0, w: 0, h: 0 }; // reused every frame
+
+  // ---- Loop ----------------------------------------------------------------------------
   let fpsFrames = 0;
   let fpsTime = 0;
   let reportTimer = 0;
 
   function update(dt: number) {
-    updatePlayer(player, dt, input.getMove(), input.isRunning(), world);
+    if (fading) {
+      fade += (fading.phase === 'out' ? dt : -dt) / FADE_TIME;
+      if (fading.phase === 'out' && fade >= 1) {
+        fade = 1;
+        fading.then?.();
+        fading = { phase: 'in' };
+      } else if (fading.phase === 'in' && fade <= 0) {
+        fade = 0;
+        fading = null;
+      }
+    }
+
+    const move = fading ? { x: 0, y: 0 } : input.getMove();
+    updatePlayer(player, dt, move, input.isRunning(), scene.world);
     playerDrawable.sortY = player.y;
     updateCamera(camera, player, dt, {
-      worldW: WORLD_W,
-      worldH: WORLD_H,
+      worldW: scene.ground.width,
+      worldH: scene.ground.height,
       viewW: renderer.view.width,
       viewH: renderer.view.height,
     });
 
-    viewRect.x = camera.x;
-    viewRect.y = camera.y;
-    viewRect.w = renderer.view.width;
-    viewRect.h = renderer.view.height;
-    weather.update(dt, viewRect);
-    updateHint();
-
-    reportTimer += dt;
-    if (onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
-      reportTimer = 0;
-      onPlayerMoved({ x: Math.round(player.x), y: Math.round(player.y) });
+    if (scene === village) {
+      viewRect.x = camera.x;
+      viewRect.y = camera.y;
+      viewRect.w = renderer.view.width;
+      viewRect.h = renderer.view.height;
+      weather.update(dt, viewRect);
+      reportTimer += dt;
+      if (options.onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
+        reportTimer = 0;
+        options.onPlayerMoved({ x: Math.round(player.x), y: Math.round(player.y) });
+      }
+    } else if (scene.exit && !fading && overlapsFeet(scene.exit, player)) {
+      goOutside();
     }
+
+    updateSpots();
 
     if (fpsElement) {
       fpsFrames++;
@@ -165,13 +345,14 @@ export function createGame(
   function render() {
     renderer.draw({
       camera,
-      ground: art.ground,
-      props,
+      ground: scene.ground,
+      props: scene.props,
       entities,
-      overlay: fog,
-      effects,
-      background: palette.waterDark,
-      debug: debugInfo,
+      overlay: scene.overlay,
+      effects: scene === village ? outdoorEffects : noEffects,
+      background: scene.background,
+      debug: debug ? { world: scene.world, bodies: [player] } : null,
+      fade,
     });
   }
 
@@ -186,13 +367,21 @@ export function createGame(
     setAppearance(next) {
       playerFrames = buildPlayerFrames(next);
     },
+    leaveBuilding: () => goOutside(),
+    debugInfo: () => ({ scene: scene.id, x: Math.round(player.x), y: Math.round(player.y) }),
+    teleport(x, y) {
+      if (scene !== village) return;
+      player.x = x;
+      player.y = y;
+      camera.ready = false;
+    },
     setLevel(next) {
-      if (next === currentLevel) return;
-      currentLevel = next;
-      props = art.propsForLevel(next);
-      fog = buildFog(map, next, FOG_TINT);
-      world.setLocked(computeLockMask(map, next));
-      shownHint = null; // the sign text may have changed
+      if (next === level) return;
+      level = next;
+      village.props = art.propsForLevel(next);
+      village.overlay = buildFog(map, next, FOG_TINT);
+      villageWorld.setLocked(computeLockMask(map, next));
+      shownHint = undefined; // the sign text may have changed
     },
     destroy() {
       loop.destroy();
@@ -200,4 +389,8 @@ export function createGame(
       window.removeEventListener('resize', onResize);
     },
   };
+}
+
+function overlapsFeet(area: Rect, p: Point): boolean {
+  return p.x >= area.x && p.x <= area.x + area.w && p.y >= area.y && p.y <= area.y + area.h;
 }

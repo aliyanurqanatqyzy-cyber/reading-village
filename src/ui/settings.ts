@@ -1,3 +1,4 @@
+import type { GameStore } from '../core/game-store.js';
 import type { SaveManager } from '../save/save-manager.js';
 import { SaveError } from '../save/save-file.js';
 import { el } from './dom.js';
@@ -5,6 +6,7 @@ import { createModal } from './modal.js';
 import type { Toaster } from './toast.js';
 
 export interface SettingsOptions {
+  store: GameStore;
   saves: SaveManager;
   toaster: Toaster;
   /** Where the settings button goes. */
@@ -14,6 +16,7 @@ export interface SettingsOptions {
   onGameReplaced: () => void;
   /** Opens the character creator to change name and look. */
   onEditCharacter: () => void;
+  onAddDemo: () => void;
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -29,12 +32,15 @@ export function createSettings({
   onOpenChange,
   onGameReplaced,
   onEditCharacter,
+  onAddDemo,
+  store,
 }: SettingsOptions): void {
   const modal = createModal({
     id: 'settings',
     title: 'Settings',
     accent: 'var(--ink)',
     onOpen: () => {
+      updateDemo();
       lastSaved.textContent = saves.lastSavedAt ? timeFormat.format(saves.lastSavedAt) : 'not yet';
       onOpenChange(true);
     },
@@ -77,7 +83,38 @@ export function createSettings({
     onEditCharacter();
   });
 
+  const demoText = el('p', { class: 'card__text' });
+  const addDemo = el('button', { type: 'button', class: 'btn' }, 'Add demo books');
+  const clearDemo = el('button', { type: 'button', class: 'btn btn--danger' }, 'Clear demo books');
+  function updateDemo() {
+    const count = store.getState().books.filter((b) => b.isDemo).length;
+    demoText.textContent = count
+      ? `There are ${count} demo books in your village. Clearing them keeps your own books.`
+      : 'No demo books. Add a few classics to see how the village looks with a full library.';
+    addDemo.hidden = count > 0;
+    clearDemo.hidden = count === 0;
+  }
+  addDemo.addEventListener('click', () => {
+    onAddDemo();
+    updateDemo();
+    toaster.show('Demo books added.', 'success');
+    clearDemo.focus();
+  });
+  clearDemo.addEventListener('click', () => {
+    store.dispatch({ type: 'books/demoCleared' });
+    updateDemo();
+    toaster.show('Demo books cleared. Your own books are still here.', 'success');
+    addDemo.focus();
+  });
+
   modal.body.append(
+    el(
+      'section',
+      { class: 'card', 'aria-labelledby': 'demo-heading' },
+      el('h3', { id: 'demo-heading', class: 'card__title' }, 'Demo books'),
+      demoText,
+      el('div', { class: 'btn-row' }, addDemo, clearDemo),
+    ),
     el(
       'section',
       { class: 'card', 'aria-labelledby': 'character-heading' },

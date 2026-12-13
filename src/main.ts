@@ -6,6 +6,7 @@ import './styles/base.css';
 import './styles/controls.css';
 import './styles/ui.css';
 import './styles/creator.css';
+import './styles/panels.css';
 
 import { createGameStore } from './core/game-store.js';
 import { createGame } from './game/engine.js';
@@ -13,7 +14,10 @@ import { getSeason } from './game/season.js';
 import { SaveError } from './save/save-file.js';
 import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
+import { createDemoLibrary } from './content/demo-books.js';
 import { createCharacterCreator } from './ui/character-creator.js';
+import { PANELS } from './ui/panels/index.js';
+import { createPanelHost } from './ui/panels/panel-host.js';
 import { createHint } from './ui/hint.js';
 import { createSettings } from './ui/settings.js';
 import { createToaster } from './ui/toast.js';
@@ -75,7 +79,27 @@ async function start() {
     appearance: store.getState().profile.appearance,
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
     onHint: (text) => hint.show(text),
+    onEnterBuilding: (building) =>
+      store.dispatch({ type: 'world/placeVisited', placeId: building }),
+    onOpenPanel: (panel) => {
+      if (panel === 'wardrobe') openCreator('edit');
+      else panels.open(PANELS[panel]);
+    },
   });
+
+  // Development only, with ?debug: lets automated tests move around quickly
+  if (import.meta.env.DEV && debug) {
+    Object.assign(window, { __readingVillage: { game, store } });
+  }
+
+  const panels = createPanelHost({
+    store,
+    toaster,
+    onOpenChange: (open) => game.setInputEnabled(!open),
+    onLeaveBuilding: () => game.leaveBuilding(),
+  });
+  const addDemo = () =>
+    store.dispatch({ type: 'books/demoAdded', ...createDemoLibrary(new Date()) });
   store.subscribe((state, previous) => {
     game.setLevel(currentLevel());
     if (state.profile.appearance !== previous.profile.appearance)
@@ -92,6 +116,7 @@ async function start() {
           appearance,
           createdAt: new Date().toISOString(),
         });
+        addDemo(); // a few classics so the village is not empty
         toaster.show(`Welcome to the village, ${name}!`, 'success');
       } else {
         store.dispatch({ type: 'profile/updated', name, appearance });
@@ -114,6 +139,8 @@ async function start() {
     // Simplest safe way to start over with new data: reload the page
     onGameReplaced: () => window.location.reload(),
     onEditCharacter: () => openCreator('edit'),
+    onAddDemo: addDemo,
+    store,
   });
 
   // Save right away when the tab is hidden or closed

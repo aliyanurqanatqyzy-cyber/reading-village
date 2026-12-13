@@ -1,4 +1,4 @@
-import { TILE, WORLD_W, WORLD_H } from './constants.js';
+import { TILE } from './constants.js';
 import type { CollisionWorld } from './collision.js';
 import type { Camera } from './camera.js';
 import type { Body, Drawable, PlacedSprite } from './types.js';
@@ -20,6 +20,8 @@ export interface Scene {
   entities: readonly Drawable[];
   /** World-sized image drawn over the props, such as fog over locked zones. */
   overlay: HTMLCanvasElement | null;
+  /** 0-1: darkens the whole screen, used when walking through a door. */
+  fade?: number;
   /** Drawn above everything else, in world coordinates (weather). */
   effects: ReadonlyArray<{ draw(ctx: CanvasRenderingContext2D): void }>;
   background: string;
@@ -72,7 +74,17 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx.imageSmoothingEnabled = false; // resizing a canvas resets this
   }
 
-  function draw({ camera, ground, props, entities, overlay, effects, background, debug }: Scene) {
+  function draw({
+    camera,
+    ground,
+    props,
+    entities,
+    overlay,
+    effects,
+    background,
+    debug,
+    fade = 0,
+  }: Scene) {
     const s = view.scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = background;
@@ -84,8 +96,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     // 1. Ground: copy only the visible part of the big pre-drawn image
     const sx = Math.max(0, Math.floor(camera.x));
     const sy = Math.max(0, Math.floor(camera.y));
-    const sw = Math.min(WORLD_W - sx, Math.ceil(view.width) + 2);
-    const sh = Math.min(WORLD_H - sy, Math.ceil(view.height) + 2);
+    const sw = Math.min(ground.width - sx, Math.ceil(view.width) + 2);
+    const sh = Math.min(ground.height - sy, Math.ceil(view.height) + 2);
     if (sw > 0 && sh > 0) ctx.drawImage(ground, sx, sy, sw, sh, sx, sy, sw, sh);
 
     // 2. Tall things, sorted by their feet so nearer objects cover farther ones
@@ -123,6 +135,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     for (const effect of effects) effect.draw(ctx);
 
     if (debug) drawDebug(ctx, debug, area);
+
+    if (fade > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(29, 43, 79, ${Math.min(fade, 1)})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
   }
 
   return { resize, draw, view };
@@ -136,8 +154,9 @@ function drawDebug(
   ctx.fillStyle = 'rgba(220, 40, 60, 0.35)';
   const c0 = Math.max(0, Math.floor(area.left / TILE));
   const r0 = Math.max(0, Math.floor(area.top / TILE));
-  const c1 = Math.floor(area.right / TILE);
-  const r1 = Math.floor(area.bottom / TILE);
+  const rows = world.blocked.length / world.cols;
+  const c1 = Math.min(Math.floor(area.right / TILE), world.cols - 1);
+  const r1 = Math.min(Math.floor(area.bottom / TILE), rows - 1);
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       const key = r * world.cols + c;
