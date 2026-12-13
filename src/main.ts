@@ -18,6 +18,7 @@ import { npcAlert } from './core/rules/quests.js';
 import { SPECIALS, isSpecialUsed, specialPeriod, type SpecialId } from './core/rules/specials.js';
 import { quoteOfTheDay } from './ui/panels/places.js';
 import { levelFromXp } from './core/rules/xp.js';
+import type { GameState } from './core/types.js';
 import { createGame } from './game/engine.js';
 import { ZONES } from './game/map.js';
 import { getSeason } from './game/season.js';
@@ -25,7 +26,7 @@ import { bootApp, requireElement } from './app/boot.js';
 import { watchProgression } from './app/progression.js';
 import { createCharacterCreator } from './ui/character-creator.js';
 import { createAudio } from './ui/audio.js';
-import { createDialogue } from './ui/dialogue.js';
+import { createDialogue, type DialogueLine } from './ui/dialogue.js';
 import { createEmoteWheel } from './ui/emote-wheel.js';
 import { createToggles } from './ui/toggles.js';
 import { createTouchControls } from './ui/touch.js';
@@ -67,7 +68,6 @@ async function start() {
   };
 
   // ---- What the village looks like for this reader ---------------------------------
-  const finishedCount = () => store.getState().books.filter((b) => b.status === 'finished').length;
   const MAX_LAMPS = 24;
   const season = getSeason(new Date(), params.get('season'));
   const audio = createAudio();
@@ -83,8 +83,8 @@ async function start() {
     owned: store.getState().inventory.owned,
     petAccessory: store.getState().inventory.petAccessory,
     foundBookmarks: store.getState().world.bookmarks,
-    litLamps: Math.min(MAX_LAMPS, finishedCount()),
-    finishedBooks: finishedCount(),
+    litLamps: Math.min(MAX_LAMPS, countFinished(store.getState())),
+    finishedBooks: countFinished(store.getState()),
     night: store.getState().settings.theme === 'night',
     minimap: requireElement('minimap', HTMLCanvasElement),
     onStep: () => audio.step(),
@@ -120,39 +120,10 @@ async function start() {
     const now = new Date();
     const special = SPECIALS[what];
     if (isSpecialUsed(what, store.getState(), now)) {
-      await dialogue.say([
-        what === 'fountain'
-          ? {
-              speaker: 'Wishing fountain',
-              text: 'The water is calm. You already made a wish today. Come back tomorrow!',
-            }
-          : { speaker: 'Old chest', text: 'Only a few rose petals are left inside.' },
-      ]);
+      await dialogue.say([alreadyUsedLine(what)]);
       return;
     }
-    const lines =
-      what === 'fountain'
-        ? (() => {
-            const quote = quoteOfTheDay(now);
-            return [
-              {
-                speaker: 'Wishing fountain',
-                text: 'You make a wish. The water sparkles and whispers…',
-              },
-              {
-                speaker: 'Wishing fountain',
-                text: quote?.text ?? '',
-                ...(quote?.source ? { source: quote.source } : {}),
-              },
-            ];
-          })()
-        : [
-            {
-              speaker: 'Old chest',
-              text: 'The lid creaks open. Inside: a golden bookmark, a pressed rose and a heap of coins!',
-            },
-          ];
-    await dialogue.say(lines);
+    await dialogue.say(specialLines(what, now));
     store.dispatch({
       type: 'quests/claimed',
       id: special.id,
@@ -200,18 +171,19 @@ async function start() {
   }
   requireElement('minimap-button', HTMLButtonElement).addEventListener('click', openMap);
 
+  const toolbar = requireElement('toolbar', HTMLDivElement);
   const { friends: friendsApi, usesMocks } = createApi();
   const friends = createFriends({
     api: friendsApi,
     usesMocks,
     store,
     toaster,
-    mount: requireElement('toolbar', HTMLDivElement),
+    mount: toolbar,
     onOpenChange: block('friends'),
   });
 
-  const toggles = createToggles(store, requireElement('toolbar', HTMLDivElement));
-  requireElement('toolbar', HTMLDivElement).append(
+  const toggles = createToggles(store, toolbar);
+  toolbar.append(
     el(
       'a',
       { class: 'icon-btn', href: `${import.meta.env.BASE_URL}simple.html` },
@@ -257,7 +229,7 @@ async function start() {
     store,
     saves,
     toaster,
-    mount: requireElement('toolbar', HTMLDivElement),
+    mount: toolbar,
     onOpenChange: block('settings'),
     // Simplest safe way to start over with new data: reload the page
     onGameReplaced: () => window.location.reload(),
@@ -301,7 +273,7 @@ async function start() {
       game.setNight(state.settings.theme === 'night');
       if (state.settings.sound !== previous.settings.sound) audio.setEnabled(state.settings.sound);
     }
-    const finished = state.books.filter((b) => b.status === 'finished').length;
+    const finished = countFinished(state);
     game.setReading(Math.min(MAX_LAMPS, finished), finished);
     if (state.inventory !== previous.inventory)
       game.setInventory(state.inventory.owned, state.inventory.petAccessory);
@@ -319,6 +291,42 @@ async function start() {
     game.destroy();
     dispose();
   });
+}
+
+/** What the fountain or the chest says when it has already been used. */
+function alreadyUsedLine(what: SpecialId): DialogueLine {
+  if (what === 'fountain') {
+    return {
+      speaker: 'Wishing fountain',
+      text: 'The water is calm. You already made a wish today. Come back tomorrow!',
+    };
+  }
+  return { speaker: 'Old chest', text: 'Only a few rose petals are left inside.' };
+}
+
+/** What the fountain (a wish and the quote of the day) or the chest says when used. */
+function specialLines(what: SpecialId, now: Date): DialogueLine[] {
+  if (what === 'fountain') {
+    const quote = quoteOfTheDay(now);
+    return [
+      { speaker: 'Wishing fountain', text: 'You make a wish. The water sparkles and whispers…' },
+      {
+        speaker: 'Wishing fountain',
+        text: quote?.text ?? '',
+        ...(quote?.source ? { source: quote.source } : {}),
+      },
+    ];
+  }
+  return [
+    {
+      speaker: 'Old chest',
+      text: 'The lid creaks open. Inside: a golden bookmark, a pressed rose and a heap of coins!',
+    },
+  ];
+}
+
+function countFinished(state: GameState): number {
+  return state.books.filter((b) => b.status === 'finished').length;
 }
 
 void start();

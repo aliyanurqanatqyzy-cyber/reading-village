@@ -15,6 +15,7 @@ import type { Appearance } from '../core/types.js';
 import { el } from './dom.js';
 import { plural } from './format.js';
 import { createModal } from './modal.js';
+import { fact } from './panels/widgets.js';
 import type { Toaster } from './toast.js';
 
 export interface FriendsUi {
@@ -326,15 +327,10 @@ export function createFriends(options: {
       el(
         'dl',
         { class: 'stats-row' },
-        el('div', {}, el('dt', {}, 'Level'), el('dd', {}, String(friend.level))),
-        el('div', {}, el('dt', {}, 'Books read'), el('dd', {}, String(friend.booksRead))),
-        el(
-          'div',
-          {},
-          el('dt', {}, 'This week'),
-          el('dd', {}, plural(friend.pagesThisWeek, 'page')),
-        ),
-        el('div', {}, el('dt', {}, 'Cheers'), el('dd', {}, cheers)),
+        fact('Level', String(friend.level)),
+        fact('Books read', String(friend.booksRead)),
+        fact('This week', plural(friend.pagesThisWeek, 'page')),
+        fact('Cheers', cheers),
       ),
       el(
         'p',

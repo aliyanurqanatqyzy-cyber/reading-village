@@ -4,7 +4,7 @@ import { el } from '../dom.js';
 import { formatDay, plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
 import { notesSection } from './notes.js';
-import { bookCover, emptyState, section } from './widgets.js';
+import { bookCover, emptyState, fact, section } from './widgets.js';
 
 const BOOKS_PER_SHELF = 10;
 const ui = { selectedId: null as string | null };
@@ -92,9 +92,9 @@ function details(book: Book, state: GameState, ctx: PanelContext): HTMLElement {
       el(
         'dl',
         { class: 'facts' },
-        el('div', {}, el('dt', {}, 'Added'), el('dd', {}, formatDay(book.addedAt))),
-        el('div', {}, el('dt', {}, 'Finished'), el('dd', {}, formatDay(book.finishedAt))),
-        el('div', {}, el('dt', {}, 'Length'), el('dd', {}, plural(book.totalPages, 'page'))),
+        fact('Added', formatDay(book.addedAt)),
+        fact('Finished', formatDay(book.finishedAt)),
+        fact('Length', plural(book.totalPages, 'page')),
       ),
       ratingField(book, ctx),
       notesSection(book, state, ctx, true),

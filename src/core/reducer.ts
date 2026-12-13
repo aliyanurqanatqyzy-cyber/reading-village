@@ -1,9 +1,8 @@
 import type { Action } from './actions.js';
 import { createInitialState } from './initial-state.js';
-import { MAX_MINUTES_PER_ENTRY, clampPages } from './rules/books.js';
+import { MAX_MINUTES_PER_ENTRY, clampPages, dayKey } from './rules/books.js';
 import { REWARDS, addReward } from './rules/xp.js';
 import { DEMO_PREFINISHED } from '../content/demo-books.js';
-import { dayKey } from './rules/books.js';
 import type { Book, GameState } from './types.js';
 
 /** Gives the finish-a-book reward when a book has just moved to the shelf. */
@@ -21,12 +20,20 @@ function rewardFinish(before: GameState, after: GameState, id: string): GameStat
 }
 
 /** Moves a book to the shelf: last page, today's date (if it had none). */
-const finish = (book: Book, date: string): Book => ({
-  ...book,
-  status: 'finished',
-  currentPage: book.totalPages,
-  finishedAt: book.finishedAt ?? date,
-});
+function finish(book: Book, date: string): Book {
+  return {
+    ...book,
+    status: 'finished',
+    currentPage: book.totalPages,
+    finishedAt: book.finishedAt ?? date,
+  };
+}
+
+/** The books that are not on the shelf yet (ids already present are skipped). */
+function unknownBooks(state: GameState, books: readonly Book[]): Book[] {
+  const known = new Set(state.books.map((b) => b.id));
+  return books.filter((b) => !known.has(b.id));
+}
 
 /** Applies a change to one book; returns the same state if the book does not exist. */
 function updateBook(state: GameState, id: string, change: (book: Book) => Book): GameState {
@@ -68,8 +75,7 @@ export function reducer(state: GameState, action: Action): GameState {
       };
 
     case 'books/added': {
-      const known = new Set(state.books.map((b) => b.id));
-      const fresh = action.books.filter((b) => !known.has(b.id));
+      const fresh = unknownBooks(state, action.books);
       return fresh.length ? { ...state, books: [...state.books, ...fresh] } : state;
     }
 
@@ -113,8 +119,7 @@ export function reducer(state: GameState, action: Action): GameState {
       return updateBook(state, action.id, (book) => ({ ...book, rating: action.rating }));
 
     case 'books/demoAdded': {
-      const known = new Set(state.books.map((b) => b.id));
-      const books = action.books.filter((b) => !known.has(b.id));
+      const books = unknownBooks(state, action.books);
       if (!books.length) return state;
       const added = new Set(books.map((b) => b.id));
       const entries = action.entries.filter((e) => added.has(e.bookId));
@@ -144,7 +149,8 @@ export function reducer(state: GameState, action: Action): GameState {
       if (!book || book.status === 'finished') return state;
       // Never count more pages than are left in the book
       const pages = Math.min(clampPages(action.pages), book.totalPages - book.currentPage);
-      if (pages <= 0 && clampPages(action.minutes, MAX_MINUTES_PER_ENTRY) <= 0) return state;
+      const minutes = clampPages(action.minutes, MAX_MINUTES_PER_ENTRY);
+      if (pages <= 0 && minutes <= 0) return state;
       const currentPage = book.currentPage + pages;
       const done = currentPage >= book.totalPages;
       const next = updateBook(state, book.id, (b) => ({
@@ -158,7 +164,7 @@ export function reducer(state: GameState, action: Action): GameState {
         bookId: book.id,
         date: action.date,
         pages,
-        minutes: clampPages(action.minutes, MAX_MINUTES_PER_ENTRY),
+        minutes,
       };
       const withLog = {
         ...next,

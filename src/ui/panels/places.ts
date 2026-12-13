@@ -11,7 +11,7 @@ import { el } from '../dom.js';
 import { formatDay, plural } from '../format.js';
 import { claimQuest } from '../quest-log.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
-import { section } from './widgets.js';
+import { fact, section } from './widgets.js';
 
 function addClassicButton(classic: Classic, state: GameState, ctx: PanelContext): HTMLElement {
   if (state.books.some((b) => b.id === classic.id))
@@ -236,8 +236,6 @@ export const lookoutPanel: PanelDefinition = {
     for (const b of finished) authors.set(b.author, (authors.get(b.author) ?? 0) + 1);
     const favourite = [...authors.entries()].sort((a, b) => b[1] - a[1])[0];
     const firstDay = [...readingDays(log)].sort()[0];
-    const fact = (label: string, value: string) =>
-      el('div', {}, el('dt', {}, label), el('dd', {}, value));
     root.append(
       section(
         'Your journey so far',

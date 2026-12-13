@@ -4,7 +4,7 @@ import { el } from '../dom.js';
 import { plural } from '../format.js';
 import type { PanelContext, PanelDefinition } from './panel-host.js';
 import { notesSection } from './notes.js';
-import { bookCover, emptyState, fieldError, progressBar, section } from './widgets.js';
+import { bookCover, emptyState, fact, fieldError, progressBar, section } from './widgets.js';
 
 /** Messages next to each book's "log pages" form, kept between re-renders. */
 const errors = new Map<string, string>();
@@ -175,8 +175,8 @@ function today(state: GameState, now: Date): HTMLElement {
   return el(
     'dl',
     { class: 'stats-row' },
-    el('div', {}, el('dt', {}, 'Today'), el('dd', {}, plural(pagesToday, 'page'))),
-    el('div', {}, el('dt', {}, 'Last 7 days'), el('dd', {}, plural(pagesWeek, 'page'))),
+    fact('Today', plural(pagesToday, 'page')),
+    fact('Last 7 days', plural(pagesWeek, 'page')),
   );
 }
 

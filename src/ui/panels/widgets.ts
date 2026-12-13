@@ -32,6 +32,11 @@ export function progressBar(book: Book): HTMLElement {
   );
 }
 
+/** One label and value pair inside a <dl>. */
+export function fact(label: string, value: string | Node): HTMLElement {
+  return el('div', {}, el('dt', {}, label), el('dd', {}, value));
+}
+
 export function fieldError(id: string, message: string | undefined): HTMLElement | null {
   return message ? el('p', { id, class: 'field__error' }, message) : null;
 }

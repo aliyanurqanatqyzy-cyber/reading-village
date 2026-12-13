@@ -86,15 +86,15 @@ export function shade(hex: string, amount: number): string {
   return `#${channel(16)}${channel(8)}${channel(0)}`;
 }
 
-/**
- * A sprite is a canvas plus an anchor point. The anchor is where the sprite "stands"
- * (usually bottom centre), so drawing at an entity's feet position just works.
- */
 /** Safe array pick that wraps around, so palettes of any length work. */
 export function pick(list: readonly string[], index: number, fallback = '#ff00ff'): string {
   return list.length ? (list[index % list.length] ?? fallback) : fallback;
 }
 
+/**
+ * A sprite is a canvas plus an anchor point. The anchor is where the sprite "stands"
+ * (usually bottom centre), so drawing at an entity's feet position just works.
+ */
 export function sprite(canvas: HTMLCanvasElement, anchorX: number, anchorY: number): Sprite {
   return { canvas, anchorX, anchorY, width: canvas.width, height: canvas.height };
 }

@@ -6,7 +6,7 @@ import { buildFog } from './fog.js';
 import { createLighting } from './lighting.js';
 import { buildMinimapBase, drawMinimap } from './minimap.js';
 import { buildBookmarkSprite, buildEmoteSprites, type EmoteKind } from './emotes.js';
-import { BOOKMARKS } from '../content/bookmarks.js';
+import { BOOKMARKS, type BookmarkSpot } from '../content/bookmarks.js';
 import type { WorldLook } from './world-art.js';
 import { createInput } from './input.js';
 import { buildRoomArt } from './interior-art.js';
@@ -37,7 +37,7 @@ import { createWeather } from './particles.js';
 import { buildPlayerFrames } from './player-art.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createRenderer } from './renderer.js';
-import type { Direction, Drawable, PlacedSprite, Point, Rect, Season } from './types.js';
+import type { Direction, Drawable, PlacedSprite, Point, Rect, Season, Sprite } from './types.js';
 import { createWorldArt } from './world-art.js';
 
 /** How often the game reports the player's position (for saving). */
@@ -87,9 +87,8 @@ export interface GameOptions {
   /** Called with a short text when the player stands near something to read or use, or null. */
   onHint?: (text: string | null) => void;
   /** The player walked into a building. */
-  onEnterBuilding?: (
-    building: BuildingId,
-  ) => void; /** The player used something that opens a panel (furniture or the market stall). */
+  onEnterBuilding?: (building: BuildingId) => void;
+  /** The player used something that opens a panel (furniture or the market stall). */
   onOpenPanel?: (panel: PanelId, building: BuildingId | null) => void;
   /** The player pressed E next to a villager. */
   onTalk?: (npc: NpcId) => void;
@@ -137,7 +136,8 @@ export interface Game {
   /** Redraws the player with a new look. */
   setAppearance(appearance: Appearance): void;
   /** Walks the player out of the building they are in (if any). */
-  leaveBuilding(): void; /** Shows "!" above villagers who have news or a reward. */
+  leaveBuilding(): void;
+  /** Shows "!" above villagers who have news or a reward. */
   setNpcAlerts(alerts: Partial<Record<NpcId, Alert>>): void;
   /** Updates bought decorations (the cabin is redrawn) and the fox's accessory. */
   setInventory(owned: readonly string[], petAccessory: string | null): void;
@@ -156,6 +156,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
   const renderer = createRenderer(canvas);
   const input = createInput(window);
   const camera = createCamera();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let level = options.level;
   let look: WorldLook = { level, litLamps: options.litLamps, finishedBooks: options.finishedBooks };
@@ -197,7 +198,8 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
               ? `This way to ${zone.name}`
               : `${zone.name} opens at level ${zone.level}`,
         };
-      }), // Places in the outer zones
+      }),
+      // Places in the outer zones
       {
         ...map.spots.fountain,
         radius: 24,
@@ -291,11 +293,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     draw(ctx) {
       const frame = playerFrames[player.direction][player.frame];
       if (!frame) return;
-      ctx.drawImage(
-        frame.canvas,
-        Math.round(player.x - frame.anchorX),
-        Math.round(player.y - frame.anchorY),
-      );
+      drawSprite(ctx, frame, player.x, player.y);
       if (emote && clock < emote.until) {
         const bubble = emoteSprites[emote.kind];
         const bob = reducedMotion ? 0 : Math.round(Math.sin(clock * 6));
@@ -307,8 +305,8 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       }
     },
   };
+
   // ---- Villagers (outdoors only) ----------------------------------------------------
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const npcs = createNpcs();
   const npcArt = buildNpcArt();
   const npcDrawables: Drawable[] = npcs.map((npc) => ({
@@ -328,7 +326,9 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     hint: () => `Press E to talk to ${npc.def.name}`,
     use: () => options.onTalk?.(npc.def.id),
   }));
-  village.spots.push(...talkSpots); // ---- Biscuit the fox follows the player everywhere ----------------------------------
+  village.spots.push(...talkSpots);
+
+  // ---- Biscuit the fox follows the player everywhere ----------------------------------
   const trail = createTrail();
   trail.reset(player);
   const pet = createPet(player);
@@ -338,29 +338,20 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     },
     draw(ctx) {
       const frame = petFrames[pet.direction][pet.frame === 1 ? 1 : 0];
-      ctx.drawImage(
-        frame.canvas,
-        Math.round(pet.x - frame.anchorX),
-        Math.round(pet.y - frame.anchorY),
-      );
+      drawSprite(ctx, frame, pet.x, pet.y);
     },
   };
 
   // Hidden bookmarks glint on the ground until they are picked up
   const bookmarkSprite = buildBookmarkSprite();
   const bookmarkDrawables: Drawable[] = BOOKMARKS.map((b) => {
-    const x = b.col * TILE + 8;
-    const y = b.row * TILE + 12;
+    const { x, y } = bookmarkPosition(b);
     return {
       sortY: y,
       draw(ctx) {
         if (found.has(b.id)) return;
         const bob = reducedMotion ? 0 : Math.round(Math.sin(clock * 3 + b.col) * 1.5);
-        ctx.drawImage(
-          bookmarkSprite.canvas,
-          x - bookmarkSprite.anchorX,
-          y - bookmarkSprite.anchorY + bob,
-        );
+        drawSprite(ctx, bookmarkSprite, x, y + bob);
         if (!reducedMotion && Math.sin(clock * 4 + b.row) > 0.85) {
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(x + 3, y - 12 + bob, 1, 3); // a little sparkle
@@ -406,13 +397,16 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     });
   }
 
-  function goOutside() {
-    const building = insideOf;
-    if (!building) return;
+  /** Fades to the village, standing in front of the building's door. */
+  function goToDoorstep(building: Building) {
     transition(() => {
       insideOf = null;
-      moveTo(village, { x: building.door.x, y: building.door.y + 12 }, 'down');
+      moveTo(village, doorstep(building), 'down');
     });
+  }
+
+  function goOutside() {
+    if (insideOf) goToDoorstep(insideOf);
   }
 
   // ---- Hints and the E key -------------------------------------------------------
@@ -436,9 +430,11 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     }
   }
 
-  input.onAction('interact', () => {
+  function useNearest() {
     if (!fading) nearest?.use?.();
-  });
+  }
+
+  input.onAction('interact', useNearest);
   input.onAction('quests', () => options.onQuestLog?.());
   input.onAction('friends', () => options.onFriends?.());
   input.onAction('map', () => options.onMap?.());
@@ -459,19 +455,59 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
   let fpsTime = 0;
   let reportTimer = 0;
 
-  function update(dt: number) {
-    if (fading) {
-      fade += (fading.phase === 'out' ? dt : -dt) / FADE_TIME;
-      if (fading.phase === 'out' && fade >= 1) {
-        fade = 1;
-        fading.then?.();
-        fading = { phase: 'in' };
-      } else if (fading.phase === 'in' && fade <= 0) {
-        fade = 0;
-        fading = null;
+  /** Darkens, swaps the scene at full black, then brightens again. */
+  function updateFade(dt: number) {
+    if (!fading) return;
+    fade += (fading.phase === 'out' ? dt : -dt) / FADE_TIME;
+    if (fading.phase === 'out' && fade >= 1) {
+      fade = 1;
+      fading.then?.();
+      fading = { phase: 'in' };
+    } else if (fading.phase === 'in' && fade <= 0) {
+      fade = 0;
+      fading = null;
+    }
+  }
+
+  function updateVillage(dt: number) {
+    updateNpcs(npcs, dt, player, reducedMotion);
+    viewRect.x = camera.x;
+    viewRect.y = camera.y;
+    viewRect.w = renderer.view.width;
+    viewRect.h = renderer.view.height;
+    weather.update(dt, viewRect);
+    collectBookmarks();
+    reportTimer += dt;
+    if (options.onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
+      reportTimer = 0;
+      options.onPlayerMoved({ x: Math.round(player.x), y: Math.round(player.y) });
+    }
+  }
+
+  function collectBookmarks() {
+    for (const bookmark of BOOKMARKS) {
+      if (found.has(bookmark.id)) continue;
+      const { x, y } = bookmarkPosition(bookmark);
+      if (Math.abs(x - player.x) < 10 && Math.abs(y - player.y) < 10) {
+        found.add(bookmark.id);
+        options.onBookmark?.(bookmark.id);
       }
     }
+  }
 
+  function updateFps(dt: number) {
+    if (!fpsElement) return;
+    fpsFrames++;
+    fpsTime += dt;
+    if (fpsTime >= 0.5) {
+      fpsElement.textContent = `${Math.round(fpsFrames / fpsTime)} fps`;
+      fpsFrames = 0;
+      fpsTime = 0;
+    }
+  }
+
+  function update(dt: number) {
+    updateFade(dt);
     clock += dt;
     const move = fading ? { x: 0, y: 0 } : input.getMove();
     const stepBefore = player.frame;
@@ -488,41 +524,13 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     });
 
     if (scene === village) {
-      updateNpcs(npcs, dt, player, reducedMotion);
-      viewRect.x = camera.x;
-      viewRect.y = camera.y;
-      viewRect.w = renderer.view.width;
-      viewRect.h = renderer.view.height;
-      weather.update(dt, viewRect);
-      for (const bookmark of BOOKMARKS) {
-        if (found.has(bookmark.id)) continue;
-        const bx = bookmark.col * TILE + 8;
-        const by = bookmark.row * TILE + 12;
-        if (Math.abs(bx - player.x) < 10 && Math.abs(by - player.y) < 10) {
-          found.add(bookmark.id);
-          options.onBookmark?.(bookmark.id);
-        }
-      }
-      reportTimer += dt;
-      if (options.onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
-        reportTimer = 0;
-        options.onPlayerMoved({ x: Math.round(player.x), y: Math.round(player.y) });
-      }
+      updateVillage(dt);
     } else if (scene.exit && !fading && overlapsFeet(scene.exit, player)) {
       goOutside();
     }
 
     updateSpots();
-
-    if (fpsElement) {
-      fpsFrames++;
-      fpsTime += dt;
-      if (fpsTime >= 0.5) {
-        fpsElement.textContent = `${Math.round(fpsFrames / fpsTime)} fps`;
-        fpsFrames = 0;
-        fpsTime = 0;
-      }
-    }
+    updateFps(dt);
   }
 
   // At night outdoors: darkness with holes for lights, and the lighthouse beam
@@ -535,6 +543,11 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       }),
   };
   const nightEffects = [nightEffect, weather];
+
+  function currentEffects() {
+    if (scene !== village) return noEffects;
+    return night ? nightEffects : outdoorEffects;
+  }
 
   function render() {
     if (minimapCtx && minimapBase) {
@@ -554,7 +567,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       props: scene.props,
       entities: scene === village ? outdoorEntities : indoorEntities,
       overlay: scene.overlay,
-      effects: scene !== village ? noEffects : night ? nightEffects : outdoorEffects,
+      effects: currentEffects(),
       background: scene.background,
       debug: debug ? { world: scene.world, bodies: [player] } : null,
       fade,
@@ -607,17 +620,12 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     emote(kind) {
       emote = { kind, until: clock + 2.5 };
     },
-    interact() {
-      if (!fading) nearest?.use?.();
-    },
+    interact: useNearest,
     setVirtualMove: (x, y) => input.setVirtualMove(x, y),
     travelTo(id) {
       const building = map.buildings.find((b) => b.id === id);
       if (!building || zoneById(building.zone).level > level) return false;
-      transition(() => {
-        insideOf = null;
-        moveTo(village, { x: building.door.x, y: building.door.y + 12 }, 'down');
-      });
+      goToDoorstep(building);
       return true;
     },
     villagePosition: () =>
@@ -638,6 +646,21 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       window.removeEventListener('resize', onResize);
     },
   };
+}
+
+/** Draws a sprite with its anchor on (x, y), snapped to whole pixels. */
+function drawSprite(ctx: CanvasRenderingContext2D, sprite: Sprite, x: number, y: number): void {
+  ctx.drawImage(sprite.canvas, Math.round(x - sprite.anchorX), Math.round(y - sprite.anchorY));
+}
+
+/** Where a hidden bookmark lies, in village pixels. */
+function bookmarkPosition(spot: BookmarkSpot): Point {
+  return { x: spot.col * TILE + 8, y: spot.row * TILE + 12 };
+}
+
+/** Just in front of a building's door, where the player appears on leaving. */
+function doorstep(building: Building): Point {
+  return { x: building.door.x, y: building.door.y + 12 };
 }
 
 function overlapsFeet(area: Rect, p: Point): boolean {
