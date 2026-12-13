@@ -18,6 +18,8 @@ export interface Scene {
   ground: HTMLCanvasElement;
   props: readonly PlacedSprite[];
   entities: readonly Drawable[];
+  /** World-sized image drawn over the props, such as fog over locked zones. */
+  overlay: HTMLCanvasElement | null;
   /** Drawn above everything else, in world coordinates (weather). */
   effects: ReadonlyArray<{ draw(ctx: CanvasRenderingContext2D): void }>;
   background: string;
@@ -70,7 +72,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx.imageSmoothingEnabled = false; // resizing a canvas resets this
   }
 
-  function draw({ camera, ground, props, entities, effects, background, debug }: Scene) {
+  function draw({ camera, ground, props, entities, overlay, effects, background, debug }: Scene) {
     const s = view.scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = background;
@@ -112,6 +114,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       else ctx.drawImage(item.sprite.canvas, item.left, item.top);
     }
 
+    if (overlay && sw > 0 && sh > 0) {
+      ctx.globalAlpha = 0.92;
+      ctx.drawImage(overlay, sx, sy, sw, sh, sx, sy, sw, sh);
+      ctx.globalAlpha = 1;
+    }
+
     for (const effect of effects) effect.draw(ctx);
 
     if (debug) drawDebug(ctx, debug, area);
@@ -132,7 +140,8 @@ function drawDebug(
   const r1 = Math.floor(area.bottom / TILE);
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
-      if (world.blocked[r * world.cols + c]) ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      const key = r * world.cols + c;
+      if (world.blocked[key] || world.locked[key]) ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
     }
   }
   ctx.fillStyle = 'rgba(220, 40, 60, 0.6)';

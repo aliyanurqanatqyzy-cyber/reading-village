@@ -12,6 +12,7 @@ import { getSeason } from './game/season.js';
 import { SaveError } from './save/save-file.js';
 import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
+import { createHint } from './ui/hint.js';
 import { createSettings } from './ui/settings.js';
 import { createToaster } from './ui/toast.js';
 
@@ -54,6 +55,12 @@ async function start() {
   if (!persistent)
     toaster.show('This browser cannot store saves. Use Export save to keep your progress.');
 
+  // Development only: ?level=5 previews a level without touching the save
+  const levelOverride = import.meta.env.DEV ? Number(params.get('level')) || null : null;
+  const currentLevel = () => levelOverride ?? store.getState().progress.level;
+
+  const stage = requireElement('stage', HTMLElement);
+  const hint = createHint(stage);
   const fpsElement = requireElement('fps', HTMLOutputElement);
   fpsElement.hidden = !debug;
 
@@ -62,8 +69,11 @@ async function start() {
     debug,
     fpsElement: debug ? fpsElement : null,
     startPosition: store.getState().world.position,
+    level: currentLevel(),
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
+    onHint: (text) => hint.show(text),
   });
+  store.subscribe(() => game.setLevel(currentLevel()));
 
   createSettings({
     saves,

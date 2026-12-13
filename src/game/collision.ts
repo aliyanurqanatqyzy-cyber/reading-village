@@ -15,8 +15,11 @@ export interface CollisionWorld {
   isBlocked(x: number, y: number, w: number, h: number): boolean;
   /** Moves a body by dx/dy, sliding along walls. Returns true if it moved the full distance. */
   moveBody(body: Body, dx: number, dy: number): boolean;
+  /** Replaces the tiles locked by the player's level (zones and closed gates). */
+  setLocked(mask: Uint8Array): void;
   readonly cols: number;
   readonly blocked: Uint8Array;
+  readonly locked: Uint8Array;
   readonly rects: readonly Rect[];
 }
 
@@ -36,6 +39,7 @@ export function createCollisionWorld({
   const worldW = cols * TILE;
   const worldH = rows * TILE;
   const buckets = new Map<number, Rect[]>();
+  let locked: Uint8Array = new Uint8Array(cols * rows);
 
   for (const rect of rects) {
     const [c0, r0, c1, r1] = cellRange(rect.x, rect.y, rect.w, rect.h);
@@ -55,7 +59,7 @@ export function createCollisionWorld({
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
         const key = r * cols + c;
-        if (blocked[key]) return true;
+        if (blocked[key] || locked[key]) return true;
         const list = buckets.get(key);
         if (list?.some((o) => overlaps(x, y, w, h, o))) return true;
       }
@@ -109,7 +113,20 @@ export function createCollisionWorld({
     return movedX && movedY;
   }
 
-  return { isBlocked, moveBody, rects, blocked, cols };
+  return {
+    isBlocked,
+    moveBody,
+    setLocked(mask) {
+      if (mask.length !== locked.length) throw new Error('Lock mask has the wrong size.');
+      locked = mask;
+    },
+    rects,
+    blocked,
+    get locked() {
+      return locked;
+    },
+    cols,
+  };
 }
 
 /** Tile range [c0, r0, c1, r1] covered by a box. */

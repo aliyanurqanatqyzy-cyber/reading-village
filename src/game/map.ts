@@ -2,7 +2,50 @@ import { TILE, MAP_COLS, MAP_ROWS } from './constants.js';
 import { createRng } from './random.js';
 import type { Point, Rect, Season } from './types.js';
 
-export type TileType = 0 | 1 | 2 | 3 | 4;
+/*
+ * The world: 96 × 72 tiles split into zones. The village square (level 1) is small and dense;
+ * every other zone opens at a higher level. Everything here is plain data, no drawing.
+ */
+
+/** Ground tile types. */
+export const T = Object.freeze({
+  GRASS: 0,
+  PATH: 1,
+  PLAZA: 2,
+  SAND: 3,
+  WATER: 4,
+  HEDGE: 5,
+  /** Water with a bridge over it. The bridge itself is a barrier prop. */
+  BRIDGE: 6,
+  RAIL: 7,
+  SOIL: 8,
+} as const);
+
+export type TileType = (typeof T)[keyof typeof T];
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+/** Inclusive rectangle in tiles. */
+export interface TileRect {
+  c0: number;
+  r0: number;
+  c1: number;
+  r1: number;
+}
+
+export type ZoneId =
+  'village' | 'lakeside' | 'market' | 'park' | 'forest' | 'hill' | 'station' | 'garden';
+
+export interface Zone {
+  id: ZoneId;
+  name: string;
+  /** Player level needed to enter. */
+  level: number;
+  rects: readonly TileRect[];
+}
+
 export type BuildingId =
   'cabin' | 'library' | 'bookshelf' | 'clock-tower' | 'observatory' | 'post-office';
 export type BuildingStyle = 'gable' | 'tower' | 'dome';
@@ -21,20 +64,56 @@ export interface BuildingDef {
 }
 
 export interface Building extends BuildingDef {
+  zone: ZoneId;
+  /** Centre of the doorstep, in world pixels. */
   door: Point;
+}
+
+export type BarrierKind = 'gate' | 'bridge' | 'railBarrier' | 'rope';
+
+/** Something that blocks the way into a zone until the player reaches its level. */
+export interface Barrier {
+  id: string;
+  kind: BarrierKind;
+  /** The zone this barrier leads into. */
+  leadsTo: ZoneId;
+  col: number;
+  row: number;
+  w: number;
+  h: number;
+}
+
+export interface Signpost {
+  barrierId: string;
+  leadsTo: ZoneId;
+  /** Feet of the sign in world pixels. */
+  x: number;
+  y: number;
 }
 
 export type MapProp =
   | { kind: 'lamp'; x: number; y: number; lampIndex: number }
   | { kind: 'tree'; variant: 'pine' | 'round'; tint: number; x: number; y: number }
   | {
-      kind: 'snowman' | 'lighthouse' | 'sunflowers' | 'umbrella' | 'sapling';
+      kind:
+        | 'snowman'
+        | 'lighthouse'
+        | 'sunflowers'
+        | 'umbrella'
+        | 'sapling'
+        | 'noticeBoard'
+        | 'perch'
+        | 'well'
+        | 'stall'
+        | 'bush'
+        | 'mailbox';
       x: number;
       y: number;
     };
 
 export interface LowProp {
-  kind: 'bench' | 'campfire' | 'tulips' | 'pumpkins' | 'shells' | 'leafPile' | 'snowPile';
+  kind:
+    'bench' | 'campfire' | 'tulips' | 'pumpkins' | 'shells' | 'leafPile' | 'snowPile' | 'crates';
   col: number;
   row: number;
 }
@@ -43,31 +122,47 @@ export interface VillageMap {
   cols: number;
   rows: number;
   tiles: Uint8Array;
+  /** Always solid: walls, water, hedges, trees' trunks are in `rects`. */
   blocked: Uint8Array;
+  /** Index into ZONES for every tile. */
+  zoneOf: Uint8Array;
   buildings: Building[];
-  fences: Array<{ col: number; row: number }>;
+  barriers: readonly Barrier[];
+  signs: Signpost[];
   props: MapProp[];
   lowProps: LowProp[];
   rects: Rect[];
   spawn: Point;
   tileAt(col: number, row: number): number;
+  zoneAt(col: number, row: number): Zone;
 }
 
 type Tile = readonly [col: number, row: number];
 
-/** Ground tile types. */
-export const T = Object.freeze({ GRASS: 0, PATH: 1, PLAZA: 2, SAND: 3, WATER: 4 } as const);
+const rect = (c0: number, r0: number, c1: number, r1: number): TileRect => ({ c0, r0, c1, r1 });
 
-/**
- * The six buildings. `col/row/w/h` is the footprint in tiles (the part you cannot walk through).
- * All widths are even so the door sits exactly in the middle.
- */
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
+/** Order matters: a tile belongs to the first zone that contains it. Lakeside is the rest. */
+export const ZONES: readonly Zone[] = Object.freeze([
+  { id: 'village', name: 'Village Square', level: 1, rects: [rect(30, 24, 61, 45)] },
+  { id: 'market', name: 'Market Street', level: 3, rects: [rect(76, 16, 95, 40)] },
+  { id: 'park', name: 'Park', level: 4, rects: [rect(76, 41, 95, 59)] },
+  { id: 'forest', name: 'Forest Camp', level: 5, rects: [rect(0, 0, 58, 9)] },
+  { id: 'hill', name: 'Hill Lookout', level: 6, rects: [rect(59, 0, 72, 9)] },
+  { id: 'station', name: 'Train Station', level: 7, rects: [rect(0, 10, 15, 50)] },
+  { id: 'garden', name: 'Secret Garden', level: 8, rects: [rect(0, 51, 15, 59)] },
+  { id: 'lakeside', name: 'Lakeside', level: 2, rects: [rect(0, 0, MAP_COLS - 1, MAP_ROWS - 1)] },
+]);
+
 export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
   {
     id: 'cabin',
     name: 'My Cabin',
-    col: 4,
-    row: 25,
+    col: 33,
+    row: 37,
     w: 6,
     h: 5,
     style: 'gable',
@@ -78,8 +173,8 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
   {
     id: 'library',
     name: 'Library',
-    col: 4,
-    row: 13,
+    col: 32,
+    row: 26,
     w: 8,
     h: 6,
     style: 'gable',
@@ -90,8 +185,8 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
   {
     id: 'bookshelf',
     name: 'Bookshelf Hall',
-    col: 47,
-    row: 13,
+    col: 52,
+    row: 26,
     w: 8,
     h: 6,
     style: 'gable',
@@ -100,22 +195,10 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     doorColor: '#3D7BF0',
   },
   {
-    id: 'clock-tower',
-    name: 'Clock Tower',
-    col: 44,
-    row: 2,
-    w: 4,
-    h: 8,
-    style: 'tower',
-    roof: '#18B892',
-    wall: '#EFE8DC',
-    doorColor: '#E84A8A',
-  },
-  {
     id: 'observatory',
     name: 'Stats Observatory',
-    col: 9,
-    row: 3,
+    col: 26,
+    row: 12,
     w: 8,
     h: 6,
     style: 'dome',
@@ -124,10 +207,22 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
     doorColor: '#FFC933',
   },
   {
+    id: 'clock-tower',
+    name: 'Clock Tower',
+    col: 60,
+    row: 10,
+    w: 4,
+    h: 8,
+    style: 'tower',
+    roof: '#18B892',
+    wall: '#EFE8DC',
+    doorColor: '#E84A8A',
+  },
+  {
     id: 'post-office',
     name: 'Post Office',
-    col: 49,
-    row: 25,
+    col: 56,
+    row: 49,
     w: 6,
     h: 5,
     style: 'gable',
@@ -137,70 +232,178 @@ export const BUILDINGS: readonly BuildingDef[] = Object.freeze([
   },
 ]);
 
-/** 24 lamp posts. Every finished book will light one of them (in a later step). */
+/** Barriers and the sign that stands next to each one, on the side the player comes from. */
+const BARRIERS: ReadonlyArray<Barrier & { sign: Tile }> = [
+  {
+    id: 'village-north',
+    kind: 'gate',
+    leadsTo: 'lakeside',
+    col: 45,
+    row: 24,
+    w: 2,
+    h: 1,
+    sign: [43, 25],
+  },
+  {
+    id: 'village-south',
+    kind: 'gate',
+    leadsTo: 'lakeside',
+    col: 45,
+    row: 45,
+    w: 2,
+    h: 1,
+    sign: [48, 42],
+  },
+  {
+    id: 'village-west',
+    kind: 'gate',
+    leadsTo: 'lakeside',
+    col: 30,
+    row: 34,
+    w: 1,
+    h: 2,
+    sign: [31, 32],
+  },
+  {
+    id: 'village-east',
+    kind: 'gate',
+    leadsTo: 'lakeside',
+    col: 61,
+    row: 34,
+    w: 1,
+    h: 2,
+    sign: [60, 32],
+  },
+  {
+    id: 'market-bridge',
+    kind: 'bridge',
+    leadsTo: 'market',
+    col: 73,
+    row: 34,
+    w: 3,
+    h: 2,
+    sign: [71, 33],
+  },
+  { id: 'park-gate', kind: 'gate', leadsTo: 'park', col: 84, row: 41, w: 2, h: 1, sign: [82, 39] },
+  {
+    id: 'forest-gate',
+    kind: 'gate',
+    leadsTo: 'forest',
+    col: 38,
+    row: 10,
+    w: 2,
+    h: 1,
+    sign: [41, 12],
+  },
+  { id: 'hill-rope', kind: 'rope', leadsTo: 'hill', col: 66, row: 10, w: 2, h: 1, sign: [65, 12] },
+  {
+    id: 'station-barrier',
+    kind: 'railBarrier',
+    leadsTo: 'station',
+    col: 16,
+    row: 34,
+    w: 1,
+    h: 2,
+    sign: [18, 32],
+  },
+  {
+    id: 'garden-gate',
+    kind: 'gate',
+    leadsTo: 'garden',
+    col: 7,
+    row: 51,
+    w: 2,
+    h: 1,
+    sign: [9, 49],
+  },
+];
+
+/** 24 lamp posts. The first 8 are in the village square, so they light up first. */
 const LAMP_TILES: readonly Tile[] = [
-  // top path
-  [14, 12],
-  [22, 12],
-  [37, 12],
-  [42, 12],
-  // main path
-  [10, 22],
-  [16, 22],
-  [21, 22],
-  [38, 22],
-  [43, 22],
-  [55, 22],
-  // lower path
-  [14, 30],
-  [18, 30],
-  [24, 30],
-  [35, 30],
-  [41, 30],
-  [45, 30],
-  // center road
-  [28, 13],
-  [31, 13],
-  [28, 28],
-  [31, 28],
-  // plaza corners
-  [25, 17],
-  [34, 17],
-  [25, 24],
-  [34, 24],
+  [40, 30],
+  [51, 30],
+  [40, 39],
+  [51, 39],
+  [33, 33],
+  [58, 33],
+  [33, 42],
+  [58, 42],
+  [26, 22],
+  [34, 22],
+  [52, 22],
+  [58, 22],
+  [42, 19],
+  [50, 19],
+  [26, 49],
+  [36, 49],
+  [53, 49],
+  [64, 49],
+  [24, 28],
+  [24, 40],
+  [67, 28],
+  [67, 40],
+  [40, 55],
+  [52, 55],
 ];
 
 const BENCH_TILES: readonly Tile[] = [
-  [22, 18],
-  [37, 18],
-  [20, 35],
+  [41, 33],
+  [50, 33],
+  [41, 36],
+  [50, 36],
+  [33, 56],
+  [48, 56],
+  [28, 23],
 ];
-const CAMPFIRE_TILE: Tile = [12, 36];
-const SNOWMAN_TILE: Tile = [40, 27];
 
-/** Spots next to houses and on the square. What grows there depends on the season. */
+/** Spots next to houses and paths. What grows there depends on the season. */
 const GARDEN_SPOTS: readonly Tile[] = [
-  [4, 30],
-  [9, 30], // cabin
-  [5, 19],
-  [10, 19], // library
-  [48, 19],
-  [53, 19], // bookshelf hall
-  [49, 30],
-  [54, 30], // post office
-  [10, 9],
-  [15, 9], // observatory
-  [22, 24],
-  [37, 24], // village square
+  [34, 42],
+  [37, 42],
+  [37, 33],
+  [54, 33],
+  [57, 33],
+  [43, 28],
+  [48, 28], // village
+  [27, 18],
+  [32, 18],
+  [59, 18],
+  [64, 18],
+  [56, 54],
+  [61, 54], // lakeside buildings
 ];
 
-/** Spots on the beach. */
 const BEACH_SPOTS: readonly Tile[] = [
-  [8, 35],
-  [25, 36],
-  [36, 35],
-  [44, 36],
+  [24, 56],
+  [38, 57],
+  [50, 57],
+  [60, 56],
 ];
+
+const VILLAGE_PROPS: ReadonlyArray<{ kind: Extract<MapProp['kind'], string>; tile: Tile }> = [
+  { kind: 'noticeBoard', tile: [43, 30] },
+  { kind: 'perch', tile: [48, 30] },
+  { kind: 'well', tile: [47, 38] },
+  { kind: 'mailbox', tile: [38, 42] },
+  { kind: 'bush', tile: [31, 26] },
+  { kind: 'bush', tile: [31, 30] },
+  { kind: 'bush', tile: [60, 26] },
+  { kind: 'bush', tile: [60, 29] },
+  { kind: 'bush', tile: [60, 40] },
+  { kind: 'bush', tile: [31, 37] },
+  { kind: 'bush', tile: [44, 41] },
+];
+
+const VILLAGE_TREES: readonly Tile[] = [
+  [41, 26],
+  [50, 26],
+  [31, 41],
+];
+
+const CAMPFIRE_TILE: Tile = [30, 57];
+const SNOWMAN_TILE: Tile = [36, 51];
+const STALL: TileRect = rect(52, 38, 55, 39);
+const LIGHTHOUSE: TileRect = rect(66, 56, 68, 57);
 
 type GardenKind = 'tulips' | 'sunflowers' | 'pumpkins' | 'sapling';
 type BeachKind = 'shells' | 'umbrella' | 'leafPile' | 'snowPile';
@@ -218,20 +421,12 @@ const BEACH_BY_SEASON: Readonly<Record<Season, BeachKind>> = {
   autumn: 'leafPile',
   winter: 'snowPile',
 };
-const LIGHTHOUSE = { col: 54, row: 35, w: 3, h: 2 };
 
-/** Fence pieces on row 33, with gaps so you can walk down to the beach. */
-const FENCE_ROW = 33;
-const FENCE_RUNS: readonly Tile[] = [
-  [3, 14],
-  [17, 27],
-  [32, 44],
-  [49, 56],
-];
+// ---------------------------------------------------------------------------
+// Builder
+// ---------------------------------------------------------------------------
 
-/**
- * Builds all map data: tiles, blocked cells, props and collision rectangles.
- */
+/** Builds all map data: tiles, zones, blocked cells, props and collision rectangles. */
 export function createVillageMap({
   season,
   seed = 7,
@@ -239,11 +434,15 @@ export function createVillageMap({
   season: Season;
   seed?: number;
 }): VillageMap {
-  const tiles = new Uint8Array(MAP_COLS * MAP_ROWS); // GRASS by default
-  const blocked = new Uint8Array(MAP_COLS * MAP_ROWS);
-  const occupied = new Uint8Array(MAP_COLS * MAP_ROWS); // used only while placing trees
+  const size = MAP_COLS * MAP_ROWS;
+  const tiles = new Uint8Array(size); // GRASS by default
+  const blocked = new Uint8Array(size);
+  const occupied = new Uint8Array(size); // only used while placing trees
+  const zoneOf = new Uint8Array(size);
   const index = (c: number, r: number) => r * MAP_COLS + c;
   const inside = (c: number, r: number) => c >= 0 && r >= 0 && c < MAP_COLS && r < MAP_ROWS;
+  const tileAt = (c: number, r: number) =>
+    inside(c, r) ? (tiles[index(c, r)] ?? T.WATER) : T.WATER;
 
   const fill = (
     grid: Uint8Array,
@@ -257,87 +456,154 @@ export function createVillageMap({
       for (let c = c0; c <= c1; c++) if (inside(c, r)) grid[index(c, r)] = value;
     }
   };
+  const fillRect = (grid: Uint8Array, value: number, area: TileRect) =>
+    fill(grid, value, area.c0, area.r0, area.c1, area.r1);
 
-  // Ground
-  fill(tiles, T.SAND, 0, 34, MAP_COLS - 1, 37);
-  fill(tiles, T.WATER, 0, 38, MAP_COLS - 1, MAP_ROWS - 1);
-  fill(tiles, T.PATH, 10, 10, 48, 11); // top path
-  fill(tiles, T.PATH, 4, 20, 56, 21); // main path
-  fill(tiles, T.PATH, 4, 31, 56, 32); // lower path
-  fill(tiles, T.PATH, 29, 10, 30, 33); // center road down to the beach
-  fill(tiles, T.PATH, 11, 22, 12, 30); // west link
-  fill(tiles, T.PATH, 47, 22, 48, 30); // east link
-  fill(tiles, T.PLAZA, 24, 16, 35, 25); // village square
+  // Zones: walk the list backwards so earlier zones win
+  for (let z = ZONES.length - 1; z >= 0; z--) {
+    for (const area of ZONES[z]?.rects ?? []) fillRect(zoneOf, z, area);
+  }
 
-  // Buildings, their doors and the short path from each door
+  // ---- Water, beach and the river
+  fill(tiles, T.WATER, 0, 60, MAP_COLS - 1, MAP_ROWS - 1); // the lake
+  fill(tiles, T.SAND, 18, 55, 72, 59);
+  fill(tiles, T.WATER, 16, 51, 17, 59); // a channel hides the secret garden
+  fill(tiles, T.WATER, 73, 0, 75, 59); // the river
+  fill(tiles, T.BRIDGE, 73, 34, 75, 35);
+
+  // ---- Lakeside roads
+  fill(tiles, T.PATH, 20, 20, 72, 21); // north road
+  fill(tiles, T.PATH, 20, 47, 72, 48); // south road
+  fill(tiles, T.PATH, 22, 20, 23, 48); // west road
+  fill(tiles, T.PATH, 68, 20, 69, 48); // east road
+  fill(tiles, T.PATH, 45, 22, 46, 23); // to the village north gate
+  fill(tiles, T.PATH, 45, 46, 46, 54); // village south gate to the beach
+  fill(tiles, T.PATH, 16, 34, 29, 35); // west: village gate to the station
+  fill(tiles, T.PATH, 62, 34, 72, 35); // east: village gate to the bridge
+  fill(tiles, T.PATH, 38, 10, 39, 19); // up to the forest
+  fill(tiles, T.PATH, 66, 10, 67, 19); // up to the hill
+
+  // ---- Village square (level 1)
+  fill(tiles, T.HEDGE, 30, 24, 61, 24);
+  fill(tiles, T.HEDGE, 30, 45, 61, 45);
+  fill(tiles, T.HEDGE, 30, 24, 30, 45);
+  fill(tiles, T.HEDGE, 61, 24, 61, 45);
+  fill(tiles, T.PATH, 31, 34, 60, 35); // east-west street
+  fill(tiles, T.PATH, 45, 25, 46, 44); // north-south street
+  fill(tiles, T.PATH, 31, 43, 60, 44); // lower lane
+  fill(tiles, T.PLAZA, 40, 30, 51, 39);
+  fill(tiles, T.WATER, 40, 40, 43, 42); // duck pond
+  fill(tiles, T.SOIL, 56, 37, 59, 41); // vegetable garden
+
+  // ---- Locked zones get their ground now; their buildings come in a later step
+  fill(tiles, T.PATH, 76, 34, 92, 35); // market street
+  fill(tiles, T.PLAZA, 80, 22, 91, 32);
+  fill(tiles, T.PATH, 84, 36, 85, 43);
+  fill(tiles, T.PATH, 78, 44, 93, 45); // park loop
+  fill(tiles, T.PATH, 78, 55, 93, 56);
+  fill(tiles, T.PATH, 78, 44, 79, 56);
+  fill(tiles, T.PATH, 92, 44, 93, 56);
+  fill(tiles, T.WATER, 84, 48, 87, 51); // park pond
+  fill(tiles, T.PATH, 38, 1, 39, 9); // forest trail
+  fill(tiles, T.PATH, 66, 1, 67, 9); // hill steps
+  fill(tiles, T.RAIL, 5, 10, 6, 50); // railway
+  fill(tiles, T.PLAZA, 8, 24, 12, 35); // platform
+  fill(tiles, T.PATH, 13, 34, 15, 35);
+  fill(tiles, T.PATH, 7, 36, 8, 50); // to the secret garden
+  fill(tiles, T.HEDGE, 2, 53, 13, 53); // garden maze walls
+  fill(tiles, T.HEDGE, 2, 56, 11, 56);
+  fill(tiles, T.PATH, 7, 52, 8, 52);
+
+  // Solid ground types
+  for (let i = 0; i < size; i++) {
+    const type = tiles[i];
+    if (type === T.WATER || type === T.HEDGE || type === T.SOIL) blocked[i] = 1;
+  }
+  // Gate openings in the hedge are paths, controlled by barriers
+  for (const b of BARRIERS)
+    fill(
+      tiles,
+      b.kind === 'bridge' ? T.BRIDGE : T.PATH,
+      b.col,
+      b.row,
+      b.col + b.w - 1,
+      b.row + b.h - 1,
+    );
+  for (const b of BARRIERS) fill(blocked, 0, b.col, b.row, b.col + b.w - 1, b.row + b.h - 1);
+  for (let i = 0; i < size; i++) if (tiles[i] !== T.GRASS) occupied[i] = 1;
+
+  // ---- Buildings, doors and the short path from each door
   const buildings: Building[] = BUILDINGS.map((b) => {
     const centerCol = b.col + b.w / 2;
     fill(blocked, 1, b.col, b.row, b.col + b.w - 1, b.row + b.h - 1);
     fill(occupied, 1, b.col - 1, b.row - 1, b.col + b.w, b.row + b.h + 1);
-    // Path from the door down to the nearest road (stops when it reaches one)
-    for (let r = b.row + b.h; r < MAP_ROWS && tiles[index(centerCol, r)] === T.GRASS; r++) {
+    for (let r = b.row + b.h; r < MAP_ROWS && tileAt(centerCol, r) === T.GRASS; r++) {
       fill(tiles, T.PATH, centerCol - 1, r, centerCol, r);
+      fill(occupied, 1, centerCol - 1, r, centerCol, r);
     }
-    return {
-      ...b,
-      door: { x: centerCol * TILE, y: (b.row + b.h) * TILE },
-    };
+    const zone = ZONES[zoneOf[index(b.col, b.row)] ?? 0]?.id ?? 'village';
+    return { ...b, zone, door: { x: centerCol * TILE, y: (b.row + b.h) * TILE } };
   });
 
-  // Village edges: trees on the sides and top, water at the bottom
-  fill(blocked, 1, 0, 0, MAP_COLS - 1, 1);
-  fill(blocked, 1, 0, 0, 1, 37);
-  fill(blocked, 1, MAP_COLS - 2, 0, MAP_COLS - 1, 37);
-  fill(blocked, 1, 0, 38, MAP_COLS - 1, MAP_ROWS - 1);
+  // ---- World edges: trees all around
+  fill(blocked, 1, 0, 0, MAP_COLS - 1, 0);
+  fill(blocked, 1, 0, 0, 0, MAP_ROWS - 1);
+  fill(blocked, 1, MAP_COLS - 1, 0, MAP_COLS - 1, MAP_ROWS - 1);
 
-  const fences: VillageMap['fences'] = [];
-  for (const [c0, c1] of FENCE_RUNS) {
-    for (let c = c0; c <= c1; c++) {
-      if (tiles[index(c, FENCE_ROW)] !== T.GRASS) continue; // keep road crossings open
-      fences.push({ col: c, row: FENCE_ROW });
-      blocked[index(c, FENCE_ROW)] = 1;
-      occupied[index(c, FENCE_ROW)] = 1;
-    }
-  }
-
-  fill(
-    blocked,
-    1,
-    LIGHTHOUSE.col,
-    LIGHTHOUSE.row,
-    LIGHTHOUSE.col + LIGHTHOUSE.w - 1,
-    LIGHTHOUSE.row + LIGHTHOUSE.h - 1,
-  );
-
-  /** Collision rectangles in world pixels, for things smaller than a tile. */
   const rects: Rect[] = [];
-  /** Tall things drawn in depth order together with the player. */
   const props: MapProp[] = [];
-  /** Low things painted once into the ground layer. */
   const lowProps: LowProp[] = [];
-
   const anchorOf = (c: number, r: number): Point => ({
     x: c * TILE + TILE / 2,
     y: r * TILE + TILE - 2,
   });
+  const claim = (c: number, r: number) => {
+    if (inside(c, r)) occupied[index(c, r)] = 1;
+  };
 
   LAMP_TILES.forEach(([c, r], lampIndex) => {
     const { x, y } = anchorOf(c, r);
     props.push({ kind: 'lamp', x, y, lampIndex });
     rects.push({ x: x - 2, y: y - 3, w: 4, h: 3 });
-    occupied[index(c, r)] = 1;
+    claim(c, r);
   });
 
   for (const [c, r] of BENCH_TILES) {
     lowProps.push({ kind: 'bench', col: c, row: r });
     rects.push({ x: c * TILE + 1, y: r * TILE + 6, w: 14, h: 7 });
-    occupied[index(c, r)] = 1;
+    claim(c, r);
   }
 
   lowProps.push({ kind: 'campfire', col: CAMPFIRE_TILE[0], row: CAMPFIRE_TILE[1] });
   rects.push({ x: CAMPFIRE_TILE[0] * TILE + 2, y: CAMPFIRE_TILE[1] * TILE + 4, w: 12, h: 10 });
 
-  // Seasonal decorations. Gardens are always solid, so paths stay the same all year.
+  for (const { kind, tile } of VILLAGE_PROPS) {
+    const { x, y } = anchorOf(...tile);
+    props.push({ kind, x, y } as MapProp);
+    const half = kind === 'noticeBoard' || kind === 'well' ? 7 : kind === 'bush' ? 6 : 3;
+    rects.push({ x: x - half, y: y - 5, w: half * 2, h: 5 });
+    claim(...tile);
+  }
+
+  // Market stall and crates next to it
+  fillRect(blocked, 1, STALL);
+  fillRect(occupied, 1, STALL);
+  props.push({
+    kind: 'stall',
+    x: ((STALL.c0 + STALL.c1 + 1) / 2) * TILE,
+    y: (STALL.r1 + 1) * TILE,
+  });
+  lowProps.push({ kind: 'crates', col: 53, row: 41 });
+  rects.push({ x: 53 * TILE + 1, y: 41 * TILE + 5, w: 14, h: 9 });
+
+  fillRect(blocked, 1, LIGHTHOUSE);
+  props.push({
+    kind: 'lighthouse',
+    x: ((LIGHTHOUSE.c0 + LIGHTHOUSE.c1 + 1) / 2) * TILE,
+    y: (LIGHTHOUSE.r1 + 1) * TILE,
+  });
+
+  // ---- Seasonal decorations. Gardens are always solid, so paths stay the same all year.
   const garden = GARDEN_BY_SEASON[season];
   for (const [c, r] of GARDEN_SPOTS) {
     const { x, y } = anchorOf(c, r);
@@ -345,7 +611,7 @@ export function createVillageMap({
       lowProps.push({ kind: garden, col: c, row: r });
     else props.push({ kind: garden, x, y });
     rects.push({ x: c * TILE + 2, y: r * TILE + 6, w: 12, h: 8 });
-    occupied[index(c, r)] = 1;
+    claim(c, r);
   }
 
   const beach = BEACH_BY_SEASON[season];
@@ -363,33 +629,36 @@ export function createVillageMap({
     const { x, y } = anchorOf(...SNOWMAN_TILE);
     props.push({ kind: 'snowman', x, y });
     rects.push({ x: x - 5, y: y - 5, w: 10, h: 5 });
-    occupied[index(...SNOWMAN_TILE)] = 1;
+    claim(...SNOWMAN_TILE);
   }
 
-  props.push({
-    kind: 'lighthouse',
-    x: (LIGHTHOUSE.col + LIGHTHOUSE.w / 2) * TILE,
-    y: (LIGHTHOUSE.row + LIGHTHOUSE.h) * TILE,
+  // ---- Signposts in front of every barrier
+  const signs: Signpost[] = BARRIERS.map((b) => {
+    const { x, y } = anchorOf(...b.sign);
+    rects.push({ x: x - 2, y: y - 3, w: 4, h: 3 });
+    claim(...b.sign);
+    return { barrierId: b.id, leadsTo: b.leadsTo, x, y };
   });
+  for (const b of BARRIERS) fill(occupied, 1, b.col - 1, b.row - 1, b.col + b.w, b.row + b.h);
 
-  // Trees: a dense border, then a few scattered ones on free grass
+  // ---- Trees
   const rng = createRng(seed);
-  const addTree = (c: number, r: number, jitter = true) => {
+  const addTree = (c: number, r: number, jitter = 6) => {
     const { x, y } = anchorOf(c, r);
-    const jx = jitter ? Math.round((rng() - 0.5) * 6) : 0;
-    const variant = rng() < 0.55 ? ('pine' as const) : ('round' as const);
-    const tint = Math.floor(rng() * 3);
-    props.push({ kind: 'tree', variant, tint, x: x + jx, y });
+    const jx = Math.round((rng() - 0.5) * jitter);
+    const variant = rng() < 0.5 ? ('pine' as const) : ('round' as const);
+    props.push({ kind: 'tree', variant, tint: Math.floor(rng() * 3), x: x + jx, y });
     rects.push({ x: x + jx - 3, y: y - 4, w: 6, h: 4 });
+    fill(occupied, 1, c - 1, r - 1, c + 1, r);
   };
 
+  for (const [c, r] of VILLAGE_TREES) addTree(c, r, 0);
+
+  // A thick border of trees around the world (not over the lake)
   for (let c = 0; c < MAP_COLS; c += 2) addTree(c, 0);
-  for (let c = 1; c < MAP_COLS; c += 2) addTree(c, 1);
-  for (let r = 3; r <= 33; r += 2) {
+  for (let r = 2; r < 60; r += 2) {
     addTree(0, r);
-    addTree(1, r + 1);
-    addTree(MAP_COLS - 1, r);
-    addTree(MAP_COLS - 2, r + 1);
+    addTree(MAP_COLS - 1, r + 1);
   }
 
   const isClearGrass = (c: number, r: number) => {
@@ -403,13 +672,22 @@ export function createVillageMap({
     return true;
   };
 
+  // The forest is dense; elsewhere trees are scattered. The camp clearing stays open.
+  const forest = ZONES.findIndex((z) => z.id === 'forest');
+  for (let r = 2; r <= 9; r += 2) {
+    for (let c = 2; c < 58; c += 2) {
+      const inClearing = c >= 28 && c <= 47 && r >= 2 && r <= 7;
+      if (!inClearing && zoneOf[index(c, r)] === forest && isClearGrass(c, r) && rng() < 0.85)
+        addTree(c, r);
+    }
+  }
   let placed = 0;
-  for (let attempt = 0; attempt < 600 && placed < 34; attempt++) {
-    const c = 3 + Math.floor(rng() * (MAP_COLS - 6));
-    const r = 4 + Math.floor(rng() * 28);
+  for (let attempt = 0; attempt < 4000 && placed < 120; attempt++) {
+    const c = 2 + Math.floor(rng() * (MAP_COLS - 4));
+    const r = 3 + Math.floor(rng() * 54);
+    if (zoneOf[index(c, r)] === 0) continue; // the village has its own hand-placed trees
     if (!isClearGrass(c, r)) continue;
     addTree(c, r);
-    fill(occupied, 1, c - 1, r - 2, c + 1, r + 1);
     placed++;
   }
 
@@ -421,12 +699,45 @@ export function createVillageMap({
     rows: MAP_ROWS,
     tiles,
     blocked,
+    zoneOf,
     buildings,
-    fences,
+    barriers: BARRIERS.map(({ sign: _sign, ...barrier }) => barrier),
+    signs,
     props,
     lowProps,
     rects,
     spawn: { x: cabin.door.x, y: cabin.door.y + TILE * 1.5 },
-    tileAt: (c: number, r: number) => (inside(c, r) ? (tiles[index(c, r)] ?? T.WATER) : T.WATER),
+    tileAt,
+    zoneAt: (c, r) => ZONES[inside(c, r) ? (zoneOf[index(c, r)] ?? 0) : 0] ?? (ZONES[0] as Zone),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Levels
+// ---------------------------------------------------------------------------
+
+export function zoneById(id: ZoneId): Zone {
+  const zone = ZONES.find((z) => z.id === id);
+  if (!zone) throw new Error(`Unknown zone ${id}`);
+  return zone;
+}
+
+export const isBarrierOpen = (barrier: Barrier, level: number): boolean =>
+  level >= zoneById(barrier.leadsTo).level;
+
+/**
+ * Tiles the player may not enter at this level: every tile of a locked zone,
+ * plus the tiles under closed barriers.
+ */
+export function computeLockMask(map: VillageMap, level: number): Uint8Array {
+  const mask = new Uint8Array(map.cols * map.rows);
+  const lockedZones = ZONES.map((z) => z.level > level);
+  for (let i = 0; i < mask.length; i++) if (lockedZones[map.zoneOf[i] ?? 0]) mask[i] = 1;
+  for (const b of map.barriers) {
+    if (isBarrierOpen(b, level)) continue;
+    for (let r = b.row; r < b.row + b.h; r++) {
+      for (let c = b.col; c < b.col + b.w; c++) mask[r * map.cols + c] = 1;
+    }
+  }
+  return mask;
 }

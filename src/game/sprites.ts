@@ -36,7 +36,7 @@ export function makeCanvas(
   return { canvas, ctx };
 }
 
-function rect(
+export function rect(
   ctx: CanvasRenderingContext2D,
   color: string,
   x: number,
@@ -49,7 +49,7 @@ function rect(
 }
 
 /** Pixel-perfect filled circle. */
-function disc(
+export function disc(
   ctx: CanvasRenderingContext2D,
   color: string,
   cx: number,
@@ -63,7 +63,7 @@ function disc(
 }
 
 /** Pixel-perfect filled ellipse. */
-function oval(
+export function oval(
   ctx: CanvasRenderingContext2D,
   color: string,
   cx: number,
@@ -93,11 +93,11 @@ export function shade(hex: string, amount: number): string {
  * (usually bottom centre), so drawing at an entity's feet position just works.
  */
 /** Safe array pick that wraps around, so palettes of any length work. */
-function pick(list: readonly string[], index: number, fallback = '#ff00ff'): string {
+export function pick(list: readonly string[], index: number, fallback = '#ff00ff'): string {
   return list.length ? (list[index % list.length] ?? fallback) : fallback;
 }
 
-function sprite(canvas: HTMLCanvasElement, anchorX: number, anchorY: number): Sprite {
+export function sprite(canvas: HTMLCanvasElement, anchorX: number, anchorY: number): Sprite {
   return { canvas, anchorX, anchorY, width: canvas.width, height: canvas.height };
 }
 
@@ -123,10 +123,20 @@ export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement
           drawStones(ctx, p, x, y, c, r, p.plaza, 1);
           break;
         case T.SAND:
-          drawSand(ctx, p, x, y, c, r);
+          drawSand(ctx, p, x, y, c, r, map);
           break;
         case T.WATER:
-          drawWater(ctx, p, x, y, c, r);
+        case T.BRIDGE:
+          drawWater(ctx, p, x, y, c, r, map);
+          break;
+        case T.HEDGE:
+          drawHedge(ctx, p, x, y, c, r, map);
+          break;
+        case T.RAIL:
+          drawRail(ctx, p, x, y, c);
+          break;
+        case T.SOIL:
+          drawSoil(ctx, p, x, y, c, r);
           break;
       }
     }
@@ -140,7 +150,6 @@ export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement
     }
   }
 
-  for (const fence of map.fences) drawFence(ctx, p, fence.col * TILE, fence.row * TILE);
   for (const item of map.lowProps) {
     const x = item.col * TILE;
     const y = item.row * TILE;
@@ -165,6 +174,9 @@ export function buildGround(map: VillageMap, p: WorldPalette): HTMLCanvasElement
         break;
       case 'snowPile':
         drawSnowPile(ctx, p, x, y);
+        break;
+      case 'crates':
+        drawCrates(ctx, p, x, y);
         break;
     }
   }
@@ -270,6 +282,7 @@ function drawSand(
   y: number,
   c: number,
   r: number,
+  map: VillageMap,
 ): void {
   rect(ctx, p.sand, x, y, TILE, TILE);
   for (let k = 0; k < 3; k++) {
@@ -280,7 +293,7 @@ function drawSand(
       y + Math.floor(hashCell(c, r, k + 5) * 15),
     );
   }
-  if (r === 37) rect(ctx, p.sandWet, x, y + 12, TILE, 4); // wet sand next to the water
+  if (map.tileAt(c, r + 1) === T.WATER) rect(ctx, p.sandWet, x, y + 12, TILE, 4); // wet sand by the water
   if (p.snowy && hashCell(c, r, 77) < 0.12) {
     // an uneven patch of snow
     const sx = x + 2 + Math.floor(hashCell(c, r, 78) * 8);
@@ -298,34 +311,29 @@ function drawWater(
   y: number,
   c: number,
   r: number,
+  map: VillageMap,
 ): void {
-  rect(ctx, r > 40 ? p.waterDark : p.water, x, y, TILE, TILE);
+  const isWet = (cc: number, rr: number) => {
+    const type = map.tileAt(cc, rr);
+    return type === T.WATER || type === T.BRIDGE;
+  };
+  // Deeper colour away from every shore
+  const deep = isWet(c, r - 2) && isWet(c - 2, r) && isWet(c + 2, r) && isWet(c, r + 2) && r > 62;
+  rect(ctx, deep ? p.waterDark : p.water, x, y, TILE, TILE);
   if (hashCell(c, r, 1) < 0.5) {
     const wx = x + Math.floor(hashCell(c, r, 2) * 10);
     const wy = y + Math.floor(hashCell(c, r, 3) * 13);
     rect(ctx, p.waterLight, wx, wy, 4, 1);
   }
-  if (r === 38) {
-    // foam line along the shore
-    for (let i = 0; i < TILE; i++) {
-      rect(ctx, p.foam, x + i, y, 1, hashCell(c * TILE + i, r, 8) < 0.5 ? 2 : 1);
-    }
-    if (p.snowy) rect(ctx, '#D8E6EC', x, y + 2, TILE, 2); // thin ice
+  // Foam where the water touches land
+  for (let i = 0; i < TILE; i++) {
+    const bump = hashCell(c * TILE + i, r, 8) < 0.5 ? 2 : 1;
+    if (!isWet(c, r - 1)) rect(ctx, p.foam, x + i, y, 1, bump);
+    if (!isWet(c - 1, r)) rect(ctx, p.foam, x, y + i, bump, 1);
+    if (!isWet(c + 1, r)) rect(ctx, p.foam, x + TILE - bump, y + i, bump, 1);
+    if (!isWet(c, r + 1)) rect(ctx, p.foam, x + i, y + TILE - bump, 1, bump);
   }
-}
-
-function drawFence(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
-  const wood = p.wood;
-  const dark = p.woodDark;
-  rect(ctx, wood, x, y + 6, TILE, 2);
-  rect(ctx, wood, x, y + 10, TILE, 2);
-  rect(ctx, dark, x, y + 8, TILE, 1);
-  rect(ctx, dark, x, y + 12, TILE, 1);
-  for (const px of [2, 11]) {
-    rect(ctx, wood, x + px, y + 3, 3, 11);
-    rect(ctx, dark, x + px + 2, y + 3, 1, 11);
-    if (p.snowy) rect(ctx, p.snow, x + px, y + 2, 3, 2);
-  }
+  if (p.snowy && !isWet(c, r - 1)) rect(ctx, '#D8E6EC', x, y + 2, TILE, 2); // thin ice at the edge
 }
 
 function drawBench(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
@@ -355,6 +363,116 @@ function drawCampfire(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number,
   rect(ctx, p.woodDark, cx - 4, cy - 1, 8, 2);
   rect(ctx, p.trunkDark, cx - 1, cy - 3, 2, 6);
   rect(ctx, '#3A2A22', cx - 2, cy, 4, 1); // ash; the flame is animated later
+}
+
+/** A clipped hedge. Edges facing open ground get a rounded, lighter top. */
+function drawHedge(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+  map: VillageMap,
+): void {
+  const isHedge = (cc: number, rr: number) => map.tileAt(cc, rr) === T.HEDGE;
+  drawGrass(ctx, p, x, y, c, r);
+  const top = isHedge(c, r - 1) ? 0 : 2;
+  const left = isHedge(c - 1, r) ? 0 : 1;
+  const right = isHedge(c + 1, r) ? 0 : 1;
+  rect(ctx, p.leafDark, x + left, y + top, TILE - left - right, TILE - top);
+  rect(ctx, p.leaf, x + left, y + top, TILE - left - right, TILE - top - 4);
+  for (let k = 0; k < 5; k++) {
+    const lx = x + 1 + Math.floor(hashCell(c, r, k + 20) * 13);
+    const ly = y + top + Math.floor(hashCell(c, r, k + 30) * 8);
+    rect(ctx, p.leafLight, lx, ly, 2, 1);
+  }
+  // Shadow and snow only on the open edges, so a long hedge reads as one shape
+  if (!isHedge(c, r + 1)) rect(ctx, p.shadow, x + left, y + TILE - 2, TILE - left - right, 2);
+  if (p.snowy) {
+    if (top > 0) rect(ctx, p.snow, x + left, y + top, TILE - left - right, 3);
+    rect(ctx, p.snow, x + 3 + Math.floor(hashCell(c, r, 41) * 8), y + 6, 3, 1);
+  } else if (p.flowers.length && hashCell(c, r, 40) < 0.3) {
+    rect(ctx, pick(p.flowers, c + r), x + 6, y + top + 3, 2, 2);
+  }
+}
+
+/** Gravel with two steel rails and wooden sleepers. */
+function drawRail(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+): void {
+  rect(ctx, p.pathGap, x, y, TILE, TILE);
+  for (let k = 0; k < 6; k++) rect(ctx, p.stoneDark, x + ((k * 5 + c * 3) % 15), y + k * 3, 1, 1);
+  for (let sy = 1; sy < TILE; sy += 5) rect(ctx, p.woodDark, x, y + sy, TILE, 2);
+  const railX = c % 2 === 0 ? x + 10 : x + 4;
+  rect(ctx, p.metal, railX, y, 2, TILE);
+  rect(ctx, p.metalLight, railX, y, 1, TILE);
+}
+
+/** Vegetable garden soil with rows of plants that change with the season. */
+function drawSoil(
+  ctx: CanvasRenderingContext2D,
+  p: WorldPalette,
+  x: number,
+  y: number,
+  c: number,
+  r: number,
+): void {
+  const winter = p.season === 'winter';
+  // Two raised rows per tile with a furrow between them
+  rect(ctx, winter ? p.snow : '#7A4B3A', x, y, TILE, TILE);
+  rect(ctx, winter ? p.snowShade : '#5E3A2C', x, y + 7, TILE, 2);
+  rect(ctx, winter ? p.snowShade : '#5E3A2C', x, y + 15, TILE, 1);
+  for (const py of [2, 10]) {
+    for (const px of [2, 9]) {
+      const gx = x + px;
+      const gy = y + py;
+      switch (p.season) {
+        case 'spring':
+          rect(ctx, '#58C24A', gx + 1, gy, 1, 3);
+          rect(ctx, '#7FE06A', gx, gy + 1, 3, 1);
+          break;
+        case 'summer': // carrots and cabbages
+          if ((c + r + px) % 2) {
+            rect(ctx, '#3FBF4F', gx, gy - 1, 4, 3);
+            rect(ctx, '#7BE06A', gx + 1, gy, 2, 1);
+          } else {
+            rect(ctx, '#2E9C36', gx + 1, gy - 1, 2, 2);
+            rect(ctx, '#FF7A1A', gx + 1, gy + 1, 2, 3);
+          }
+          break;
+        case 'autumn':
+          rect(ctx, '#FF7A1A', gx, gy, 4, 3);
+          rect(ctx, '#3E7B2F', gx + 1, gy - 1, 1, 1);
+          break;
+        case 'winter': // kale tops poking out of the snow
+          if ((c + r + px + py) % 3 === 0) {
+            rect(ctx, '#2E9C6A', gx + 1, gy + 1, 2, 2);
+            rect(ctx, '#7A5CC9', gx + 1, gy + 2, 2, 1);
+          }
+          break;
+      }
+    }
+  }
+}
+
+function drawCrates(ctx: CanvasRenderingContext2D, p: WorldPalette, x: number, y: number): void {
+  const crate = (cx: number, cy: number, w: number, h: number) => {
+    rect(ctx, p.shadow, cx + 1, cy + h, w, 2);
+    rect(ctx, p.wood, cx, cy, w, h);
+    rect(ctx, p.woodDark, cx, cy, w, 1);
+    rect(ctx, p.woodDark, cx, cy + h - 1, w, 1);
+    rect(ctx, p.woodDark, cx + Math.floor(w / 2), cy, 1, h);
+  };
+  crate(x + 1, y + 6, 8, 7);
+  crate(x + 8, y + 8, 7, 6);
+  rect(ctx, '#FF3B3B', x + 3, y + 5, 2, 2); // apples on top
+  rect(ctx, '#FFC233', x + 5, y + 5, 2, 2);
+  if (p.snowy) rect(ctx, p.snow, x + 1, y + 6, 8, 1);
 }
 
 /** A small bed of tulips in a wooden frame. */

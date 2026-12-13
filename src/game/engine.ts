@@ -1,5 +1,6 @@
 import { TILE, WORLD_W, WORLD_H } from './constants.js';
-import { T, createVillageMap } from './map.js';
+import { T, computeLockMask, createVillageMap, zoneById } from './map.js';
+import { buildFog } from './fog.js';
 import { createWeather } from './particles.js';
 import { WORLD_PALETTES } from './palette.js';
 import { createCollisionWorld } from './collision.js';
@@ -13,6 +14,10 @@ import type { Drawable, Point, Season } from './types.js';
 
 /** How often the game reports the player's position (for saving). */
 const REPORT_POSITION_EVERY = 1; // seconds
+/** How close (px) the player must be to a sign to read it. */
+const HINT_RADIUS = 26;
+/** A lilac-blue mist: it stands out from snow in winter and from grass in summer. */
+const FOG_TINT = '#DCE2F4';
 
 export interface GameOptions {
   season: Season;
@@ -20,24 +25,43 @@ export interface GameOptions {
   fpsElement?: HTMLElement | null;
   /** Where to place the player, for example from a save. Ignored if that spot is blocked. */
   startPosition?: Point | null;
+  /** The player's level decides which zones are open. */
+  level: number;
   onPlayerMoved?: (position: Point) => void;
+  /** Called with a short text when the player stands near something to read, or null. */
+  onHint?: (text: string | null) => void;
 }
 
 export interface Game {
   /** Turns keyboard control off while a modal is open. */
   setInputEnabled(enabled: boolean): void;
+  /** Opens or closes zones for a new level (gates, fog, collisions). */
+  setLevel(level: number): void;
   destroy(): void;
 }
 
 /** Starts the game on a canvas. */
 export function createGame(
   canvas: HTMLCanvasElement,
-  { season, debug = false, fpsElement = null, startPosition = null, onPlayerMoved }: GameOptions,
+  {
+    season,
+    debug = false,
+    fpsElement = null,
+    startPosition = null,
+    level,
+    onPlayerMoved,
+    onHint,
+  }: GameOptions,
 ): Game {
   const palette = WORLD_PALETTES[season];
   const map = createVillageMap({ season });
   const art = createWorldArt(map, palette);
   const world = createCollisionWorld(map);
+
+  let props = art.propsForLevel(level);
+  let fog = buildFog(map, level, FOG_TINT);
+  let currentLevel = level;
+  world.setLocked(computeLockMask(map, level));
 
   // A saved position may be inside something new (the map changes between versions)
   const start =
@@ -70,6 +94,27 @@ export function createGame(
     },
   };
   const entities = [playerDrawable];
+
+  // Signs tell the player which level opens the way
+  const hints = map.signs.map((sign) => ({ x: sign.x, y: sign.y, zone: zoneById(sign.leadsTo) }));
+  let shownHint: string | null = null;
+
+  function updateHint() {
+    let text: string | null = null;
+    for (const hint of hints) {
+      if (Math.abs(hint.x - player.x) > HINT_RADIUS || Math.abs(hint.y - player.y) > HINT_RADIUS)
+        continue;
+      text =
+        currentLevel >= hint.zone.level
+          ? `This way to ${hint.zone.name}`
+          : `${hint.zone.name} opens at level ${hint.zone.level}`;
+      break;
+    }
+    if (text !== shownHint) {
+      shownHint = text;
+      onHint?.(text);
+    }
+  }
   const debugInfo = debug ? { world, bodies: [player] } : null;
 
   let fpsFrames = 0;
@@ -91,6 +136,7 @@ export function createGame(
     viewRect.w = renderer.view.width;
     viewRect.h = renderer.view.height;
     weather.update(dt, viewRect);
+    updateHint();
 
     reportTimer += dt;
     if (onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
@@ -113,8 +159,9 @@ export function createGame(
     renderer.draw({
       camera,
       ground: art.ground,
-      props: art.props,
+      props,
       entities,
+      overlay: fog,
       effects,
       background: palette.waterDark,
       debug: debugInfo,
@@ -129,6 +176,14 @@ export function createGame(
 
   return {
     setInputEnabled: (enabled) => input.setEnabled(enabled),
+    setLevel(next) {
+      if (next === currentLevel) return;
+      currentLevel = next;
+      props = art.propsForLevel(next);
+      fog = buildFog(map, next, FOG_TINT);
+      world.setLocked(computeLockMask(map, next));
+      shownHint = null; // the sign text may have changed
+    },
     destroy() {
       loop.destroy();
       input.destroy();

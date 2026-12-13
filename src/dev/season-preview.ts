@@ -18,8 +18,8 @@ import type { Rect, Season } from '../game/types.js';
 import { createWorldArt } from '../game/world-art.js';
 import { el } from '../ui/dom.js';
 
-/** The part of the map we show: the cabin, gardens, lamps, beach and lake. */
-const CROP: Rect = { x: 0, y: 352, w: 336, h: 288 };
+/** The part of the map we show: the village square with the cabin, library and pond. */
+const CROP: Rect = { x: 496, y: 400, w: 336, h: 288 };
 const ZOOM = 2;
 
 const NOTES: Record<Season, { title: string; hero: string; details: string }> = {
@@ -100,7 +100,8 @@ function renderSeason(season: Season) {
     ),
   );
 
-  const props = art.props
+  const props = art
+    .propsForLevel(1)
     .filter(
       (p) =>
         p.left < CROP.x + CROP.w &&
@@ -117,7 +118,8 @@ function renderSeason(season: Season) {
     for (const p of props) ctx.drawImage(p.sprite.canvas, p.left, p.top);
     // the player, standing by the cabin
     const frame = art.playerFrames.down[0];
-    if (frame) ctx.drawImage(frame.canvas, 112 - frame.anchorX, 516 - frame.anchorY);
+    if (frame)
+      ctx.drawImage(frame.canvas, map.spawn.x - frame.anchorX, map.spawn.y - frame.anchorY);
     weather.draw(ctx);
   };
 
