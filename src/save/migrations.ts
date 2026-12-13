@@ -1,6 +1,7 @@
 import { DEFAULT_APPEARANCE, sanitizeAppearance } from '../content/characters.js';
 import { createInitialState } from '../core/initial-state.js';
 import { sanitizeBook, sanitizeEntry } from '../core/rules/books.js';
+import { REWARDS } from '../core/rules/xp.js';
 import { DEFAULT_THEME, shopItem } from '../content/shop.js';
 import type { Letter, Note } from '../core/types.js';
 import { BOOKMARKS } from '../content/bookmarks.js';
@@ -39,6 +40,29 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
     letters: [],
     world: { ...asRecord(state.world), bookmarks: [] },
   }),
+  /**
+   * v5 -> v6: a ledger of paid rewards. Books already finished and today's notes count
+   * as paid, so nobody gets those rewards a second time.
+   */
+  5: (state) => {
+    const books = Array.isArray(state.books) ? state.books.filter(isRecord) : [];
+    const notes = Array.isArray(state.notes) ? state.notes.filter(isRecord) : [];
+    const notesByDay: Record<string, number> = {};
+    for (const note of notes) {
+      if (typeof note.createdAt !== 'string') continue;
+      const day = note.createdAt.slice(0, 10);
+      notesByDay[day] = Math.min((notesByDay[day] ?? 0) + 1, REWARDS.notesPerDay);
+    }
+    return {
+      ...state,
+      rewards: {
+        finishedBooks: books
+          .filter((b) => b.status === 'finished' && typeof b.id === 'string')
+          .map((b) => b.id),
+        notesByDay,
+      },
+    };
+  },
 });
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -127,6 +151,7 @@ export function normalizeState(raw: UnknownRecord): GameState {
       metNpcs: strings(world.metNpcs),
       bookmarks: strings(world.bookmarks).filter((id) => BOOKMARKS.some((b) => b.id === id)),
     },
+    rewards: sanitizeRewards(raw.rewards),
     letters: (Array.isArray(raw.letters) ? raw.letters : [])
       .map(sanitizeLetter)
       .filter((l): l is Letter => l !== null),
@@ -228,5 +253,20 @@ function sanitizeLetter(raw: unknown): Letter | null {
     paper: isPaperStyle(paper) ? paper : DEFAULT_PAPER,
     text: text.slice(0, MAX_LETTER_LENGTH),
     createdAt: typeof createdAt === 'string' ? createdAt : new Date(0).toISOString(),
+  };
+}
+
+function sanitizeRewards(raw: unknown): GameState['rewards'] {
+  const value = asRecord(raw);
+  const notesByDay: Record<string, number> = {};
+  for (const [day, count] of Object.entries(asRecord(value.notesByDay))) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof count === 'number' && count > 0) {
+      notesByDay[day] = Math.min(Math.floor(count), REWARDS.notesPerDay);
+    }
+  }
+  const finished = Array.isArray(value.finishedBooks) ? value.finishedBooks : [];
+  return {
+    finishedBooks: [...new Set(finished.filter((id): id is string => typeof id === 'string'))],
+    notesByDay,
   };
 }

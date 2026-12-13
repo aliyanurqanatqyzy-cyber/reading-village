@@ -51,7 +51,11 @@ export function createSaveManager({
         () => {
           lastSavedAt = new Date(file.savedAt);
         },
-        (error: unknown) => onError?.(error),
+        (error: unknown) => {
+          // Keep the changes marked unsaved, so the next flush (or closing the tab) tries again
+          dirty = true;
+          onError?.(error);
+        },
       );
     await writing;
   }

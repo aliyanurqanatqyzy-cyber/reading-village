@@ -14,6 +14,7 @@ export function createInitialState(): GameState {
     inventory: { owned: [], petAccessory: null, theme: 'theme-paper' },
     achievements: [],
     letters: [],
+    rewards: { finishedBooks: [], notesByDay: {} },
     settings: { sound: false, theme: 'day' },
   };
 }

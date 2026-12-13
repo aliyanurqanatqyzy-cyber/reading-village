@@ -3,6 +3,7 @@ import {
   COVER_COLORS,
   MAX_PAGES,
   createBook,
+  dayKey,
   filterBooks,
   validateBookInput,
   type BookInput,
@@ -206,6 +207,7 @@ function editForm(book: Book, ctx: PanelContext): HTMLElement {
     ctx.dispatch({
       type: 'books/updated',
       id: book.id,
+      date: dayKey(ctx.now()),
       changes: {
         title: ui.edit.title.trim(),
         author: ui.edit.author.trim(),

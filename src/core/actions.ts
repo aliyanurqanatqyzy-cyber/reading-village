@@ -24,7 +24,7 @@ export type Action =
   | { type: 'profile/created'; name: string; appearance: Appearance; createdAt: string }
   | { type: 'profile/updated'; name: string; appearance: Appearance }
   | { type: 'books/added'; books: Book[] }
-  | { type: 'books/updated'; id: string; changes: BookChanges }
+  | { type: 'books/updated'; id: string; changes: BookChanges; date: string }
   | { type: 'books/removed'; id: string }
   | { type: 'books/started'; id: string }
   | { type: 'books/finished'; id: string; date: string }

@@ -120,6 +120,17 @@ export interface UnlockedAchievement {
   unlockedAt: string;
 }
 
+/**
+ * Rewards already paid out. Kept apart from books and notes, so editing or deleting
+ * them can never pay the same reward twice.
+ */
+export interface RewardLedger {
+  /** Books whose finish reward was paid. */
+  finishedBooks: string[];
+  /** How many note rewards were paid on each day (YYYY-MM-DD). */
+  notesByDay: Record<string, number>;
+}
+
 export interface Settings {
   sound: boolean;
   theme: 'day' | 'night';
@@ -136,5 +147,6 @@ export interface GameState {
   inventory: Inventory;
   achievements: UnlockedAchievement[];
   letters: Letter[];
+  rewards: RewardLedger;
   settings: Settings;
 }

@@ -128,7 +128,17 @@ export const clockTowerPanel: PanelDefinition = {
       );
       return;
     }
-    if (!reading.some((b) => b.id === timer.bookId)) timer.bookId = reading[0]?.id ?? '';
+    // If the timed book left the desk (finished, deleted, edited), stop instead of
+    // quietly moving the minutes to another book
+    let notice: string | null = null;
+    if (!reading.some((b) => b.id === timer.bookId)) {
+      if (running() || timer.banked > 0) {
+        const title = state.books.find((b) => b.id === timer.bookId)?.title ?? 'That book';
+        notice = `${title} is no longer on your desk, so the timer was reset.`;
+        resetTimer();
+      }
+      timer.bookId = reading[0]?.id ?? '';
+    }
 
     const display = el(
       'p',
@@ -204,6 +214,7 @@ export const clockTowerPanel: PanelDefinition = {
           el('label', { for: 'timer-book', class: 'field__label' }, 'Book'),
           select,
         ),
+        notice ? el('p', { class: 'confirm', role: 'status' }, notice) : null,
         display,
         el(
           'p',

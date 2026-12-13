@@ -10,13 +10,10 @@ import './styles/panels.css';
 import './styles/hud.css';
 import './styles/themes.css';
 
-import { ACHIEVEMENTS } from './content/achievements.js';
 import { createApi } from './api/index.js';
 import { createDemoLibrary } from './content/demo-books.js';
 import { NPCS, type NpcId } from './content/npcs.js';
 import { rewardBookForLevel } from './content/reward-books.js';
-import { createBook } from './core/rules/books.js';
-import { newAchievements } from './core/rules/achievements.js';
 import { npcAlert } from './core/rules/quests.js';
 import { SPECIALS, isSpecialUsed, specialPeriod, type SpecialId } from './core/rules/specials.js';
 import { quoteOfTheDay } from './ui/panels/places.js';
@@ -25,6 +22,7 @@ import { createGame } from './game/engine.js';
 import { ZONES } from './game/map.js';
 import { getSeason } from './game/season.js';
 import { bootApp, requireElement } from './app/boot.js';
+import { watchProgression } from './app/progression.js';
 import { createCharacterCreator } from './ui/character-creator.js';
 import { createAudio } from './ui/audio.js';
 import { createDialogue } from './ui/dialogue.js';
@@ -277,26 +275,8 @@ async function start() {
     game.setNpcAlerts(Object.fromEntries(npcIds.map((id) => [id, npcAlert(id, state, now)])));
   }
 
-  /** A new level: add the reward classic(s), open zones, celebrate. */
+  /** A new level: open zones and celebrate (the reward books are added by watchProgression). */
   function celebrate(from: number, to: number) {
-    const now = new Date();
-    const known = new Set(store.getState().books.map((b) => b.id));
-    for (let level = from + 1; level <= to; level++) {
-      const reward = rewardBookForLevel(level);
-      if (reward && !known.has(reward.id)) {
-        const book = createBook(
-          {
-            title: reward.title,
-            author: reward.author,
-            totalPages: reward.pages,
-            color: reward.color,
-          },
-          reward.id,
-          now,
-        );
-        store.dispatch({ type: 'books/added', books: [book] });
-      }
-    }
     const info = levelFromXp(store.getState().progress.xp);
     levelUp.show(to, {
       book: rewardBookForLevel(to) ?? null,
@@ -305,17 +285,14 @@ async function start() {
     });
   }
 
-  /** New badges are saved once and announced. */
-  function checkAchievements() {
-    const fresh = newAchievements(store.getState(), new Date());
-    if (!fresh.length) return;
-    store.dispatch({ type: 'achievements/unlocked', ids: fresh, at: new Date().toISOString() });
-    for (const id of fresh) {
-      const badge = ACHIEVEMENTS.find((a) => a.id === id);
-      if (badge)
-        toaster.show(`Badge earned: ${badge.name}. See it in the quest log (J).`, 'success');
-    }
-  }
+  watchProgression({
+    store,
+    saves,
+    toaster,
+    onLevelUp: celebrate,
+    // Only after the character exists, so nothing is announced behind the creator
+    ready: () => store.getState().profile.createdAt !== null,
+  });
 
   store.subscribe((state, previous) => {
     game.setLevel(currentLevel());
@@ -330,21 +307,9 @@ async function start() {
       game.setInventory(state.inventory.owned, state.inventory.petAccessory);
     if (state.profile.appearance !== previous.profile.appearance)
       game.setAppearance(state.profile.appearance);
-    if (state.progress.level > previous.progress.level && previous.profile.createdAt) {
-      celebrate(previous.progress.level, state.progress.level);
-    }
-    // Rewards and new books are saved at once, so closing the tab right away never loses them
-    const important =
-      state.progress.level !== previous.progress.level ||
-      state.quests.claimed.length !== previous.quests.claimed.length ||
-      state.books.length !== previous.books.length;
-    if (important) void saves.flush();
     syncWorld();
-    // Only after the character exists, so nothing is announced behind the creator
-    if (state.profile.createdAt) checkAchievements();
   });
   syncWorld();
-  if (store.getState().profile.createdAt) checkAchievements();
 
   // ---- First visit: the traveler must be created before playing -----------------------
   if (!store.getState().profile.createdAt) openCreator('create');

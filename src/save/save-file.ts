@@ -4,7 +4,7 @@ import type { GameState } from '../core/types.js';
  * Version of the save format. Raise it whenever GameState changes shape,
  * and add a migration from the previous version in migrations.ts.
  */
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 export interface SaveFile {
   /** Tells us which migrations an old save still needs. */

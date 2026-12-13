@@ -16,6 +16,8 @@ import './styles/simple.css';
 
 import { createApi } from './api/index.js';
 import { bootApp, requireElement } from './app/boot.js';
+import { watchProgression } from './app/progression.js';
+import { rewardBookForLevel } from './content/reward-books.js';
 import { createDemoLibrary } from './content/demo-books.js';
 import { dayKey } from './core/rules/books.js';
 import { currentStreak, pagesBetween, weekKey } from './core/rules/streak.js';
@@ -107,6 +109,20 @@ async function start() {
       if (body) rerender(body, () => section.render(body, state));
     }
   }
+
+  watchProgression({
+    store,
+    saves,
+    toaster,
+    ready: () => true,
+    onLevelUp: (_from, to) => {
+      const book = rewardBookForLevel(to);
+      toaster.show(
+        `Level ${to}!${book ? ` New on your reading list: ${book.title}.` : ''}`,
+        'success',
+      );
+    },
+  });
 
   let shownLevel = store.getState().progress.level;
   build();

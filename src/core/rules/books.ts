@@ -35,6 +35,10 @@ export function coverColor(value: unknown): string {
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_AUTHOR_LENGTH = 80;
 export const MAX_PAGES = 5000;
+/** One reading session can be at most a whole day. */
+export const MAX_MINUTES_PER_ENTRY = 24 * 60;
+/** The log forms accept up to ten hours at a time. */
+export const MAX_MINUTES_IN_FORM = 600;
 
 export interface BookInput {
   title: string;
@@ -141,7 +145,7 @@ export function sanitizeEntry(raw: unknown): ReadingEntry | null {
   const v = raw as Record<string, unknown>;
   if (!isString(v.id) || !isString(v.bookId) || !isDayKey(v.date)) return null;
   const pages = clampPages(Number(v.pages));
-  const minutes = clampPages(Number(v.minutes), 24 * 60);
+  const minutes = clampPages(Number(v.minutes), MAX_MINUTES_PER_ENTRY);
   if (pages === 0 && minutes === 0) return null;
   return { id: v.id, bookId: v.bookId, date: v.date, pages, minutes };
 }

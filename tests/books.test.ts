@@ -122,6 +122,7 @@ describe('reading a book', () => {
       type: 'books/updated',
       id: 'b1',
       changes: { totalPages: 60 },
+      date: TODAY,
     });
     expect(state.books[0]).toMatchObject({ totalPages: 60, currentPage: 60 });
   });

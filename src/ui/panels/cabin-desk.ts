@@ -1,4 +1,4 @@
-import { dayKey, pagesLeft } from '../../core/rules/books.js';
+import { MAX_MINUTES_IN_FORM, dayKey, pagesLeft } from '../../core/rules/books.js';
 import type { Book, GameState } from '../../core/types.js';
 import { el } from '../dom.js';
 import { plural } from '../format.js';
@@ -32,7 +32,7 @@ function logForm(book: Book, ctx: PanelContext): HTMLElement {
     type: 'number',
     inputmode: 'numeric',
     min: 0,
-    max: 600,
+    max: MAX_MINUTES_IN_FORM,
     'data-key': minutesId,
   });
   const form = el(
@@ -67,8 +67,14 @@ function logForm(book: Book, ctx: PanelContext): HTMLElement {
     event.preventDefault();
     const count = Number(pages.value);
     const left = pagesLeft(book);
+    const mins = Number(minutes.value || 0);
     if (!Number.isInteger(count) || count < 1 || count > left) {
       errors.set(book.id, `Enter a whole number from 1 to ${left}.`);
+      ctx.refresh();
+      return;
+    }
+    if (!Number.isInteger(mins) || mins < 0 || mins > MAX_MINUTES_IN_FORM) {
+      errors.set(book.id, `Minutes must be a whole number from 0 to ${MAX_MINUTES_IN_FORM}.`);
       ctx.refresh();
       return;
     }
@@ -79,7 +85,7 @@ function logForm(book: Book, ctx: PanelContext): HTMLElement {
       entryId: ctx.newId(),
       bookId: book.id,
       pages: count,
-      minutes: Math.max(0, Number(minutes.value) || 0),
+      minutes: mins,
       date: dayKey(ctx.now()),
     });
     ctx.toaster.show(
