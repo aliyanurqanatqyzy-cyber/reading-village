@@ -497,3 +497,144 @@
   color: var(--color-text-muted);
   font-size: 0.8rem;
 }
+
+/* ---- Friends ---- */
+
+.icon-btn kbd {
+  margin-left: 2px;
+}
+
+.demo-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: #fff1c2;
+  color: #5c4100;
+  font-size: var(--text-sm);
+}
+
+.loading {
+  margin: 0;
+  padding: var(--space-6) 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.friend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friend {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.avatar {
+  image-rendering: pixelated;
+}
+
+.friend__name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.friend__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.board {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.board__row {
+  display: grid;
+  grid-template-columns: 9rem 1fr 6rem;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.board__row--you {
+  font-weight: 700;
+}
+
+.board__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board__bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.board__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--building-library);
+}
+
+.board__row--you .board__bar span {
+  background: var(--building-cabin);
+}
+
+.board__pages {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.profile {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.profile__back {
+  justify-self: start;
+}
+
+.profile__head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.recent-books {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.25rem;
+}
+
+.cheer-form {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.cheer-option {
+  display: block;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .board__row {
+    grid-template-columns: 6rem 1fr 4.5rem;
+  }
+}

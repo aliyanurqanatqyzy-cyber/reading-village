@@ -90,6 +90,8 @@ export interface GameOptions {
   onTalk?: (npc: NpcId) => void;
   /** The player pressed J. */
   onQuestLog?: () => void;
+  /** The player pressed F. */
+  onFriends?: () => void;
   /** The player used the wishing fountain or the secret chest. */
   onSpecial?: (what: 'fountain' | 'chest') => void;
 }
@@ -363,6 +365,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     if (!fading) nearest?.use?.();
   });
   input.onAction('quests', () => options.onQuestLog?.());
+  input.onAction('friends', () => options.onFriends?.());
 
   // ---- Weather (only outdoors) ------------------------------------------------------
   const weather = createWeather({

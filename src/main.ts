@@ -11,6 +11,7 @@ import './styles/hud.css';
 import './styles/themes.css';
 
 import { ACHIEVEMENTS } from './content/achievements.js';
+import { createApi } from './api/index.js';
 import { createDemoLibrary } from './content/demo-books.js';
 import { NPCS, type NpcId } from './content/npcs.js';
 import { rewardBookForLevel } from './content/reward-books.js';
@@ -29,6 +30,7 @@ import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
 import { createCharacterCreator } from './ui/character-creator.js';
 import { createDialogue } from './ui/dialogue.js';
+import { createFriends } from './ui/friends.js';
 import { createHint } from './ui/hint.js';
 import { createHud } from './ui/hud.js';
 import { createLevelUp } from './ui/level-up.js';
@@ -118,6 +120,7 @@ async function start() {
     onTalk: (npc) => void villagers.talkTo(npc),
     onQuestLog: () => questLog.open(),
     onSpecial: (what) => void useSpecial(what),
+    onFriends: () => friends.open(),
   });
 
   /** The wishing fountain (once a day) and the secret chest (once ever). */
@@ -183,6 +186,16 @@ async function start() {
     toaster,
     onOpenChange: block('panel'),
     onLeaveBuilding: () => game.leaveBuilding(),
+  });
+
+  const { friends: friendsApi, usesMocks } = createApi();
+  const friends = createFriends({
+    api: friendsApi,
+    usesMocks,
+    store,
+    toaster,
+    mount: requireElement('toolbar', HTMLDivElement),
+    onOpenChange: block('friends'),
   });
 
   const addDemo = () =>
