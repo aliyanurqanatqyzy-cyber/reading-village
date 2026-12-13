@@ -62,6 +62,18 @@ export interface WorldState {
   visited: string[];
   /** Villagers the player has talked to at least once. */
   metNpcs: string[];
+  /** Hidden bookmarks the player has picked up. */
+  bookmarks: string[];
+}
+
+/** A letter to your future self, written at the Post Office. */
+export interface Letter {
+  id: string;
+  /** The book it is about, if any. */
+  bookId: string | null;
+  paper: string;
+  text: string;
+  createdAt: string;
 }
 
 export interface ActiveQuest {
@@ -123,5 +135,6 @@ export interface GameState {
   notes: Note[];
   inventory: Inventory;
   achievements: UnlockedAchievement[];
+  letters: Letter[];
   settings: Settings;
 }

@@ -12,7 +12,8 @@ export type AchievementId =
   | 'explorer'
   | 'level-5'
   | 'first-purchase'
-  | 'secret-gardener';
+  | 'secret-gardener'
+  | 'bookmark-hunter';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -95,6 +96,13 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     text: 'Buy something at the stall.',
     icon: '¢',
     color: '#FF8A3D',
+  },
+  {
+    id: 'bookmark-hunter',
+    name: 'Bookmark hunter',
+    text: 'Find all five hidden bookmarks.',
+    icon: '🔖',
+    color: '#FFC933',
   },
   {
     id: 'secret-gardener',

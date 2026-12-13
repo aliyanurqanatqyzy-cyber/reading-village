@@ -689,3 +689,245 @@ blockquote.note__text::after {
   font-size: 0.8rem;
   content: '🔒';
 }
+
+/* ---- Reading timer ---- */
+
+.timer__clock {
+  margin: var(--space-2) 0;
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+/* ---- Observatory charts ---- */
+
+.chart-figure {
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart__grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 3;
+}
+
+.chart__axis {
+  fill: var(--color-text-muted);
+  font: 11px var(--font-ui);
+}
+
+.chart--calendar {
+  max-width: 420px;
+}
+
+.cal--0 {
+  fill: #e6e9f2;
+  background: #e6e9f2;
+}
+.cal--1 {
+  fill: #c9c2ff;
+  background: #c9c2ff;
+}
+.cal--2 {
+  fill: #9d8ff5;
+  background: #9d8ff5;
+}
+.cal--3 {
+  fill: #6c5ce7;
+  background: #6c5ce7;
+}
+.cal--4 {
+  fill: #3b2db8;
+  background: #3b2db8;
+}
+
+.cal-legend {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.cal-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.chart__numbers {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.chart__numbers summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chart__numbers table {
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+}
+
+.chart__numbers th,
+.chart__numbers td {
+  padding: 2px 12px 2px 0;
+  text-align: left;
+}
+
+/* ---- Post office letters ---- */
+
+.letter-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.letter-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.letter-form__text {
+  resize: vertical;
+}
+
+.paper-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.paper-choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.paper-chip {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 42px;
+  border: 2px solid rgba(29, 43, 79, 0.25);
+  border-radius: 4px;
+}
+
+.paper-choice .swatch__input:checked + .paper-chip {
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--ink);
+}
+
+.paper-choice .swatch__input:focus-visible + .paper-chip {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.letter {
+  min-height: 300px;
+  padding: var(--space-6);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(29, 43, 79, 0.18);
+  color: #2b2330;
+  font-family: var(--font-display);
+  line-height: 1.6;
+  transform: rotate(-0.6deg);
+}
+
+.letter p {
+  margin: 0 0 var(--space-3);
+}
+
+.letter__date {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  text-align: right;
+  opacity: 0.75;
+}
+
+.letter__greeting {
+  font-size: var(--text-lg);
+}
+
+.letter__about {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.letter__text {
+  white-space: pre-wrap;
+}
+
+.letter__sign {
+  text-align: right;
+}
+
+/* Eight papers, all drawn with CSS gradients */
+.paper--cream-lined {
+  background: repeating-linear-gradient(#fff8e7 0 23px, #e5d7b8 23px 24px);
+}
+.paper--blue-grid {
+  background:
+    linear-gradient(90deg, rgba(61, 123, 240, 0.15) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(rgba(61, 123, 240, 0.15) 1px, transparent 1px) 0 0 / 16px 16px,
+    #f6f9ff;
+}
+.paper--rose-floral {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(232, 74, 138, 0.18) 6px, transparent 7px) 0 0 / 48px
+      48px,
+    radial-gradient(circle at 70% 60%, rgba(24, 184, 146, 0.16) 4px, transparent 5px) 0 0 / 48px
+      48px,
+    #fff4f8;
+}
+.paper--mint-dots {
+  background:
+    radial-gradient(rgba(24, 184, 146, 0.25) 2px, transparent 2.5px) 0 0 / 18px 18px,
+    #effcf6;
+}
+.paper--night-stars {
+  background:
+    radial-gradient(#ffd23f 1px, transparent 1.5px) 0 0 / 40px 40px,
+    radial-gradient(#ffffff 1px, transparent 1.5px) 20px 14px / 40px 40px,
+    #1d2b4f;
+  color: #f3f5ff;
+}
+.letter.paper--night-stars {
+  color: #f3f5ff;
+}
+.paper--kraft {
+  background: linear-gradient(135deg, #c99d6b, #b9895a);
+}
+.paper--lavender-wave {
+  background:
+    radial-gradient(
+        circle at 50% 100%,
+        transparent 12px,
+        rgba(108, 92, 231, 0.12) 13px 15px,
+        transparent 16px
+      )
+      0 0 / 32px 18px,
+    #f6f2ff;
+}
+.paper--sunny-stripes {
+  background: repeating-linear-gradient(135deg, #fffbe6 0 14px, #fff0b3 14px 28px);
+}
+
+@media (max-width: 680px) {
+  .letter-layout {
+    grid-template-columns: 1fr;
+  }
+}

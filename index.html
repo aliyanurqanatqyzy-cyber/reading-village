@@ -22,18 +22,39 @@
       ></canvas>
 
       <aside class="controls-card" aria-labelledby="controls-title">
-        <h2 id="controls-title" class="controls-card__title">How to move</h2>
+        <h2 id="controls-title" class="controls-card__title">Controls</h2>
         <dl class="controls-card__list">
           <div>
-            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dt>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</dt>
             <dd>Walk</dd>
           </div>
           <div>
             <dt><kbd>Shift</kbd></dt>
             <dd>Run</dd>
           </div>
+          <div>
+            <dt><kbd>E</kbd></dt>
+            <dd>Talk, enter, use</dd>
+          </div>
+          <div>
+            <dt><kbd>J</kbd> <kbd>M</kbd> <kbd>F</kbd></dt>
+            <dd>Quests, map, friends</dd>
+          </div>
+          <div>
+            <dt><kbd>Q</kbd> <kbd>Esc</kbd></dt>
+            <dd>Emotes, close</dd>
+          </div>
         </dl>
       </aside>
+
+      <button
+        type="button"
+        class="minimap"
+        id="minimap-button"
+        aria-label="Open the village map (M)"
+      >
+        <canvas id="minimap" width="192" height="144" aria-hidden="true"></canvas>
+      </button>
 
       <div class="toolbar" id="toolbar"></div>
       <output class="fps" id="fps" hidden></output>

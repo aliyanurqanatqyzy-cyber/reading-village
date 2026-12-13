@@ -1,4 +1,13 @@
-import type { Appearance, Book, GameState, Note, Point, ReadingEntry, Settings } from './types.js';
+import type {
+  Appearance,
+  Book,
+  GameState,
+  Letter,
+  Note,
+  Point,
+  ReadingEntry,
+  Settings,
+} from './types.js';
 
 /** Fields of a book the player may edit. */
 export type BookChanges = Partial<
@@ -46,6 +55,9 @@ export type Action =
   | { type: 'notes/added'; note: Note }
   | { type: 'notes/removed'; id: string }
   | { type: 'achievements/unlocked'; ids: string[]; at: string }
+  | { type: 'letters/written'; letter: Letter }
+  | { type: 'letters/removed'; id: string }
+  | { type: 'world/bookmarkFound'; id: string }
   | { type: 'world/playerMoved'; position: Point }
   | { type: 'world/placeVisited'; placeId: string }
   | { type: 'settings/updated'; changes: Partial<Settings> };

@@ -104,7 +104,8 @@ function renderSeason(season: Season) {
   );
 
   const props = art
-    .propsForLevel(1)
+    .propsFor({ level: 1, litLamps: 8, finishedBooks: 0 })
+
     .filter(
       (p) =>
         p.left < CROP.x + CROP.w &&

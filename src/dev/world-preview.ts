@@ -24,7 +24,9 @@ const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('Canvas 2D is not supported.');
 
 ctx.drawImage(art.ground, 0, 0);
-for (const p of art.propsForLevel(level).sort((a, b) => a.sortY - b.sortY)) {
+for (const p of art
+  .propsFor({ level, litLamps: 24, finishedBooks: 25 })
+  .sort((a, b) => a.sortY - b.sortY)) {
   ctx.drawImage(p.sprite.canvas, p.left, p.top);
 }
 const fog = buildFog(map, level, '#DCE2F4');

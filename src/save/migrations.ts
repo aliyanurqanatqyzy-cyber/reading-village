@@ -2,7 +2,9 @@ import { DEFAULT_APPEARANCE, sanitizeAppearance } from '../content/characters.js
 import { createInitialState } from '../core/initial-state.js';
 import { sanitizeBook, sanitizeEntry } from '../core/rules/books.js';
 import { DEFAULT_THEME, shopItem } from '../content/shop.js';
-import type { Note } from '../core/types.js';
+import type { Letter, Note } from '../core/types.js';
+import { BOOKMARKS } from '../content/bookmarks.js';
+import { MAX_LETTER_LENGTH, isPaperStyle, DEFAULT_PAPER } from '../content/letters.js';
 import type { GameState } from '../core/types.js';
 import { CURRENT_SCHEMA_VERSION, SaveError } from './save-file.js';
 
@@ -30,6 +32,12 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
     notes: [],
     inventory: { owned: [], petAccessory: null, theme: 'theme-paper' },
     achievements: [],
+  }),
+  /** v4 -> v5: letters to your future self and hidden bookmarks. */
+  4: (state) => ({
+    ...state,
+    letters: [],
+    world: { ...asRecord(state.world), bookmarks: [] },
   }),
 });
 
@@ -117,7 +125,11 @@ export function normalizeState(raw: UnknownRecord): GameState {
           : null,
       visited: strings(world.visited),
       metNpcs: strings(world.metNpcs),
+      bookmarks: strings(world.bookmarks).filter((id) => BOOKMARKS.some((b) => b.id === id)),
     },
+    letters: (Array.isArray(raw.letters) ? raw.letters : [])
+      .map(sanitizeLetter)
+      .filter((l): l is Letter => l !== null),
     quests: {
       active: (Array.isArray(quests.active) ? quests.active : []).filter(isRecord).flatMap((q) =>
         typeof q.id === 'string' && typeof q.acceptedAt === 'string'
@@ -202,6 +214,19 @@ function sanitizeNote(raw: unknown): Note | null {
     text: text.slice(0, MAX_NOTE_LENGTH),
     chapter: typeof chapter === 'string' && chapter.trim() ? chapter.slice(0, 20) : null,
     page: Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : null,
+    createdAt: typeof createdAt === 'string' ? createdAt : new Date(0).toISOString(),
+  };
+}
+
+function sanitizeLetter(raw: unknown): Letter | null {
+  if (!isRecord(raw)) return null;
+  const { id, bookId, paper, text, createdAt } = raw;
+  if (typeof id !== 'string' || typeof text !== 'string' || !text.trim()) return null;
+  return {
+    id,
+    bookId: typeof bookId === 'string' ? bookId : null,
+    paper: isPaperStyle(paper) ? paper : DEFAULT_PAPER,
+    text: text.slice(0, MAX_LETTER_LENGTH),
     createdAt: typeof createdAt === 'string' ? createdAt : new Date(0).toISOString(),
   };
 }

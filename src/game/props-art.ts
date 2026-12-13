@@ -444,3 +444,55 @@ export function buildChest(p: WorldPalette): Sprite {
   if (p.snowy) rect(ctx, p.snow, 1, 1, 16, 1);
   return sprite(canvas, 9, 14);
 }
+
+// ---------------------------------------------------------------------------
+// Milestone decorations on the square (5, 10 and 25 finished books)
+// ---------------------------------------------------------------------------
+
+export function buildPlanter(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(16, 18);
+  oval(ctx, p.shadow, 8, 16, 7, 1);
+  rect(ctx, '#C94F3D', 2, 10, 12, 6);
+  rect(ctx, '#E8735F', 2, 10, 12, 2);
+  const flowers = p.flowers.length ? p.flowers : ['#FF4D6D', '#FFD23F', '#3DDC97'];
+  for (let i = 0; i < 5; i++) {
+    rect(ctx, '#2FA866', 3 + i * 2, 6, 1, 4);
+    rect(ctx, pick(flowers, i), 2 + i * 2, 3 + (i % 2), 3, 3);
+  }
+  return sprite(canvas, 8, 16);
+}
+
+/** Bunting strung across the square, from lamp to lamp. */
+export function buildBunting(p: WorldPalette): Sprite {
+  const w = 12 * TILE;
+  const { canvas, ctx } = makeCanvas(w, 20);
+  const colors = ['#FF4D6D', '#FFD23F', '#3DDC97', '#4CC9F0', '#B983FF', '#FF8A3D'];
+  for (let x = 0; x < w; x++) {
+    const sag = Math.round(Math.sin((x / w) * Math.PI) * 8);
+    rect(ctx, p.metal, x, 2 + sag, 1, 1);
+    if (x % 10 === 4) {
+      const c = pick(colors, x / 10);
+      for (let i = 0; i < 5; i++) rect(ctx, c, x - 2 + Math.floor(i / 2), 3 + sag + i, 5 - i, 1);
+    }
+  }
+  return sprite(canvas, w / 2, 2);
+}
+
+/** A golden statue of an open book, for 25 finished books. */
+export function buildBookStatue(p: WorldPalette): Sprite {
+  const { canvas, ctx } = makeCanvas(28, 34);
+  oval(ctx, p.shadow, 14, 32, 12, 2);
+  rect(ctx, pick(p.stone, 1), 6, 22, 16, 10); // plinth
+  rect(ctx, p.stoneDark, 6, 30, 16, 2);
+  rect(ctx, p.stoneLight, 6, 22, 16, 1);
+  for (let y = 0; y < 12; y++) {
+    const lift = Math.round(Math.abs(y - 6) * 0.3);
+    rect(ctx, '#E8B931', 2 + lift, 8 + y, 11 - lift, 1); // left page
+    rect(ctx, '#C9961C', 15, 8 + y, 11 - lift, 1); // right page
+  }
+  rect(ctx, '#FFE27A', 4, 10, 8, 1);
+  rect(ctx, '#FFE27A', 4, 13, 7, 1);
+  rect(ctx, '#8A6510', 13, 8, 2, 13); // spine
+  rect(ctx, '#FFF3B0', 13, 2, 2, 4); // a little shine
+  return sprite(canvas, 14, 32);
+}

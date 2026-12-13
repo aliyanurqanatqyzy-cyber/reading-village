@@ -29,6 +29,7 @@ export function earnedAchievements(state: GameState, now: Date): AchievementId[]
     explorer: visitedAll,
     'level-5': state.progress.level >= 5,
     'first-purchase': state.inventory.owned.length >= 1,
+    'bookmark-hunter': state.world.bookmarks.length >= 5,
     'secret-gardener': state.quests.claimed.some((c) => c.id === SPECIALS.chest.id),
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => checks[id]);

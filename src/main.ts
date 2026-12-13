@@ -29,7 +29,12 @@ import { SaveError } from './save/save-file.js';
 import { createSaveManager } from './save/save-manager.js';
 import { createIndexedDbStorage, createMemoryStorage, type SaveStorage } from './save/storage.js';
 import { createCharacterCreator } from './ui/character-creator.js';
+import { createAudio } from './ui/audio.js';
 import { createDialogue } from './ui/dialogue.js';
+import { createEmoteWheel } from './ui/emote-wheel.js';
+import { createToggles } from './ui/toggles.js';
+import { createWorldMap } from './ui/world-map.js';
+import { BOOKMARKS } from './content/bookmarks.js';
 import { createFriends } from './ui/friends.js';
 import { createHint } from './ui/hint.js';
 import { createHud } from './ui/hud.js';
@@ -99,9 +104,15 @@ async function start() {
     game.setInputEnabled(blockers.size === 0);
   };
 
+  // ---- What the village looks like for this reader ---------------------------------
+  const finishedCount = () => store.getState().books.filter((b) => b.status === 'finished').length;
+  const MAX_LAMPS = 24;
+  const season = getSeason(new Date(), params.get('season'));
+  const audio = createAudio();
+
   // ---- The game ------------------------------------------------------------------
   const game = createGame(requireElement('game', HTMLCanvasElement), {
-    season: getSeason(new Date(), params.get('season')),
+    season,
     debug: showCollisions,
     fpsElement: debug ? fpsElement : null,
     startPosition: store.getState().world.position,
@@ -109,6 +120,23 @@ async function start() {
     appearance: store.getState().profile.appearance,
     owned: store.getState().inventory.owned,
     petAccessory: store.getState().inventory.petAccessory,
+    foundBookmarks: store.getState().world.bookmarks,
+    litLamps: Math.min(MAX_LAMPS, finishedCount()),
+    finishedBooks: finishedCount(),
+    night: store.getState().settings.theme === 'night',
+    minimap: requireElement('minimap', HTMLCanvasElement),
+    onStep: () => audio.step(),
+    onMap: () => openMap(),
+    onEmotes: () => emoteWheel.toggle(),
+    onBookmark: (id) => {
+      const spot = BOOKMARKS.find((b) => b.id === id);
+      store.dispatch({ type: 'world/bookmarkFound', id });
+      const found = store.getState().world.bookmarks.length;
+      toaster.show(
+        `Golden bookmark found ${spot?.place ?? ''}! (${found} of 5) +25 XP, +10 coins`,
+        'success',
+      );
+    },
     onPlayerMoved: (position) => store.dispatch({ type: 'world/playerMoved', position }),
     onHint: (text) => hint.show(text),
     onEnterBuilding: (building) =>
@@ -188,6 +216,19 @@ async function start() {
     onLeaveBuilding: () => game.leaveBuilding(),
   });
 
+  const emoteWheel = createEmoteWheel(stage, (kind) => game.emote(kind), block('emotes'));
+  const worldMap = createWorldMap(
+    season,
+    (id) => {
+      if (!game.travelTo(id)) toaster.show('That place is not open yet.', 'error');
+    },
+    block('map'),
+  );
+  function openMap() {
+    worldMap.open(store.getState(), currentLevel(), game.villagePosition());
+  }
+  requireElement('minimap-button', HTMLButtonElement).addEventListener('click', openMap);
+
   const { friends: friendsApi, usesMocks } = createApi();
   const friends = createFriends({
     api: friendsApi,
@@ -197,6 +238,14 @@ async function start() {
     mount: requireElement('toolbar', HTMLDivElement),
     onOpenChange: block('friends'),
   });
+
+  const toggles = createToggles(store, requireElement('toolbar', HTMLDivElement));
+  // Browsers only allow sound after a click or key press, so a saved "sound on" waits for one
+  if (store.getState().settings.sound) {
+    const unlock = () => audio.setEnabled(store.getState().settings.sound);
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+  }
 
   const addDemo = () =>
     store.dispatch({ type: 'books/demoAdded', ...createDemoLibrary(new Date()) });
@@ -289,6 +338,13 @@ async function start() {
 
   store.subscribe((state, previous) => {
     game.setLevel(currentLevel());
+    if (state.settings !== previous.settings) {
+      toggles.update();
+      game.setNight(state.settings.theme === 'night');
+      if (state.settings.sound !== previous.settings.sound) audio.setEnabled(state.settings.sound);
+    }
+    const finished = state.books.filter((b) => b.status === 'finished').length;
+    game.setReading(Math.min(MAX_LAMPS, finished), finished);
     if (state.inventory !== previous.inventory)
       game.setInventory(state.inventory.owned, state.inventory.petAccessory);
     if (state.profile.appearance !== previous.profile.appearance)

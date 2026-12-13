@@ -99,7 +99,7 @@ describe('normalizeState', () => {
     });
     expect(state.profile.name).toBe('');
     expect(state.progress).toEqual({ level: 1, xp: 0, coins: 7 });
-    expect(state.world).toEqual({ position: null, visited: ['cabin'], metNpcs: [] });
+    expect(state.world).toEqual({ position: null, visited: ['cabin'], metNpcs: [], bookmarks: [] });
     expect(state.settings).toEqual({ sound: false, theme: 'day' });
   });
 });

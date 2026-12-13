@@ -24,6 +24,8 @@ export interface PanelDefinition {
   building: BuildingId | null;
   /** Draws the panel content from the current state. Called again after every change. */
   render(root: HTMLElement, state: GameState, ctx: PanelContext): void;
+  /** Stops timers or other work when the panel closes. */
+  cleanup?(): void;
 }
 
 export interface PanelHost {
@@ -60,6 +62,7 @@ export function createPanelHost({
     onClose: () => {
       unsubscribe?.();
       unsubscribe = null;
+      current?.cleanup?.();
       current = null;
       onOpenChange(false);
     },

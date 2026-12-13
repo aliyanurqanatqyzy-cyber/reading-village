@@ -7,7 +7,7 @@ import type { GameState } from '../core/types.js';
 import { el } from './dom.js';
 import { plural } from './format.js';
 
-type IconName = 'coin' | 'book' | 'page' | 'flame' | 'house';
+type IconName = 'coin' | 'book' | 'page' | 'flame' | 'house' | 'bookmark';
 
 /** Tiny pixel icons, drawn as SVG rectangles to match the game. */
 const ICONS: Record<IconName, ReadonlyArray<readonly [number, number, number, number, string]>> = {
@@ -33,6 +33,12 @@ const ICONS: Record<IconName, ReadonlyArray<readonly [number, number, number, nu
     [2, 3, 4, 3, '#FF8A3D'],
     [3, 4, 2, 2, '#FFC933'],
     [2, 6, 4, 1, '#E8402F'],
+  ],
+  bookmark: [
+    [2, 0, 4, 7, '#E8961C'],
+    [2, 0, 3, 6, '#FFC933'],
+    [2, 7, 1, 1, '#FFC933'],
+    [4, 7, 1, 1, '#FFC933'],
   ],
   house: [
     [2, 1, 4, 1, '#E84A8A'],
@@ -79,6 +85,7 @@ export function createHud(parent: HTMLElement, { onOpenQuests }: HudOptions): Hu
   const pages = el('span', { class: 'hud__value' });
   const streak = el('span', { class: 'hud__value' });
   const places = el('span', { class: 'hud__value' });
+  const marks = el('span', { class: 'hud__value' });
 
   const stat = (icon: IconName, value: HTMLElement, label: string) =>
     el('li', { class: 'hud__stat', title: label }, pixelIcon(icon), value);
@@ -110,6 +117,7 @@ export function createHud(parent: HTMLElement, { onOpenQuests }: HudOptions): Hu
       stat('page', pages, 'Pages this week'),
       stat('flame', streak, 'Reading streak'),
       stat('house', places, 'Places visited'),
+      stat('bookmark', marks, 'Hidden bookmarks found'),
     ),
   );
 
@@ -157,6 +165,8 @@ export function createHud(parent: HTMLElement, { onOpenQuests }: HudOptions): Hu
         `${visited}/${BUILDINGS.length}`,
         `${visited} of ${BUILDINGS.length} places visited`,
       );
+      const found = state.world.bookmarks.length;
+      value(marks, `${found}/5`, `${found} of 5 hidden bookmarks found`);
 
       const tracked = trackedQuests(state, now);
       questList.replaceChildren(

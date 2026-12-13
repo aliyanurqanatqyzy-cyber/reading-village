@@ -13,11 +13,13 @@ const MOVE_KEYS: Readonly<Record<string, Direction>> = Object.freeze({
 
 const RUN_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
 /** Single-press keys. More (M for the map, Q for emotes) come in later steps. */
-export type InputAction = 'interact' | 'quests' | 'friends';
+export type InputAction = 'interact' | 'quests' | 'friends' | 'map' | 'emotes';
 const ACTION_KEYS: Readonly<Record<string, InputAction>> = {
   KeyE: 'interact',
   KeyJ: 'quests',
   KeyF: 'friends',
+  KeyM: 'map',
+  KeyQ: 'emotes',
 };
 
 /** True when the user is typing in a form field, so game keys must not react. */

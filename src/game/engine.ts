@@ -3,6 +3,11 @@ import { createCamera, updateCamera } from './camera.js';
 import { createCollisionWorld, type CollisionWorld } from './collision.js';
 import { TILE } from './constants.js';
 import { buildFog } from './fog.js';
+import { createLighting } from './lighting.js';
+import { buildMinimapBase, drawMinimap } from './minimap.js';
+import { buildBookmarkSprite, buildEmoteSprites, type EmoteKind } from './emotes.js';
+import { BOOKMARKS } from '../content/bookmarks.js';
+import type { WorldLook } from './world-art.js';
 import { createInput } from './input.js';
 import { buildRoomArt } from './interior-art.js';
 import {
@@ -94,6 +99,20 @@ export interface GameOptions {
   onFriends?: () => void;
   /** The player used the wishing fountain or the secret chest. */
   onSpecial?: (what: 'fountain' | 'chest') => void;
+  /** The player pressed M (map) or Q (emotes). */
+  onMap?: () => void;
+  onEmotes?: () => void;
+  /** A footstep, for sound. */
+  onStep?: () => void;
+  /** The player walked over a hidden bookmark. */
+  onBookmark?: (id: string) => void;
+  foundBookmarks: readonly string[];
+  /** Lamps lit (one per finished book) and milestone decorations. */
+  litLamps: number;
+  finishedBooks: number;
+  night: boolean;
+  /** Canvas for the small map in the corner. */
+  minimap?: HTMLCanvasElement | null;
 }
 
 export interface Game {
@@ -101,6 +120,16 @@ export interface Game {
   setInputEnabled(enabled: boolean): void;
   /** Opens or closes zones for a new level (gates, fog, collisions). */
   setLevel(level: number): void;
+  /** Lights lamps and adds milestone decorations as books are finished. */
+  setReading(litLamps: number, finishedBooks: number): void;
+  setNight(night: boolean): void;
+  setFoundBookmarks(ids: readonly string[]): void;
+  /** Shows a little bubble above the player. */
+  emote(kind: EmoteKind): void;
+  /** Fast travel to the doorstep of a building. Returns false if its zone is locked. */
+  travelTo(building: BuildingId): boolean;
+  /** Where the player is in the village (the doorstep when inside a building). */
+  villagePosition(): Point;
   /** Redraws the player with a new look. */
   setAppearance(appearance: Appearance): void;
   /** Walks the player out of the building they are in (if any). */
@@ -125,6 +154,16 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
   const camera = createCamera();
 
   let level = options.level;
+  let look: WorldLook = { level, litLamps: options.litLamps, finishedBooks: options.finishedBooks };
+  let night = options.night;
+  const lighting = createLighting();
+  let lights = art.lightsFor(look.litLamps);
+  let found = new Set(options.foundBookmarks);
+  let minimapBase = options.minimap ? buildMinimapBase(map, palette, level) : null;
+  const minimapCtx = options.minimap?.getContext('2d') ?? null;
+  const emoteSprites = buildEmoteSprites();
+  let emote: { kind: EmoteKind; until: number } | null = null;
+  let clock = 0;
   let playerFrames = buildPlayerFrames(appearance);
   let owned = new Set(options.owned);
   let petFrames = buildPetFrames(options.petAccessory);
@@ -136,7 +175,7 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
   const village: SceneState = {
     id: 'village',
     ground: art.ground,
-    props: art.propsForLevel(level),
+    props: art.propsFor(look),
     overlay: buildFog(map, level, FOG_TINT),
     world: villageWorld,
     background: palette.waterDark,
@@ -253,6 +292,15 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
         Math.round(player.x - frame.anchorX),
         Math.round(player.y - frame.anchorY),
       );
+      if (emote && clock < emote.until) {
+        const bubble = emoteSprites[emote.kind];
+        const bob = reducedMotion ? 0 : Math.round(Math.sin(clock * 6));
+        ctx.drawImage(
+          bubble.canvas,
+          Math.round(player.x - bubble.anchorX),
+          Math.round(player.y - frame.anchorY - bubble.height + bob),
+        );
+      }
     },
   };
   // ---- Villagers (outdoors only) ----------------------------------------------------
@@ -294,7 +342,30 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     },
   };
 
-  const outdoorEntities = [playerDrawable, petDrawable, ...npcDrawables];
+  // Hidden bookmarks glint on the ground until they are picked up
+  const bookmarkSprite = buildBookmarkSprite();
+  const bookmarkDrawables: Drawable[] = BOOKMARKS.map((b) => {
+    const x = b.col * TILE + 8;
+    const y = b.row * TILE + 12;
+    return {
+      sortY: y,
+      draw(ctx) {
+        if (found.has(b.id)) return;
+        const bob = reducedMotion ? 0 : Math.round(Math.sin(clock * 3 + b.col) * 1.5);
+        ctx.drawImage(
+          bookmarkSprite.canvas,
+          x - bookmarkSprite.anchorX,
+          y - bookmarkSprite.anchorY + bob,
+        );
+        if (!reducedMotion && Math.sin(clock * 4 + b.row) > 0.85) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(x + 3, y - 12 + bob, 1, 3); // a little sparkle
+          ctx.fillRect(x + 2, y - 11 + bob, 3, 1);
+        }
+      },
+    };
+  });
+  const outdoorEntities = [playerDrawable, petDrawable, ...npcDrawables, ...bookmarkDrawables];
   const indoorEntities = [playerDrawable, petDrawable];
 
   // ---- Moving between scenes, with a short fade --------------------------------
@@ -366,6 +437,8 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
   });
   input.onAction('quests', () => options.onQuestLog?.());
   input.onAction('friends', () => options.onFriends?.());
+  input.onAction('map', () => options.onMap?.());
+  input.onAction('emotes', () => options.onEmotes?.());
 
   // ---- Weather (only outdoors) ------------------------------------------------------
   const weather = createWeather({
@@ -395,8 +468,11 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       }
     }
 
+    clock += dt;
     const move = fading ? { x: 0, y: 0 } : input.getMove();
+    const stepBefore = player.frame;
     updatePlayer(player, dt, move, input.isRunning(), scene.world);
+    if (player.moving && player.frame !== stepBefore && player.frame % 2 === 1) options.onStep?.();
     playerDrawable.sortY = player.y;
     trail.push(player);
     updatePet(pet, dt, player, trail);
@@ -414,6 +490,15 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       viewRect.w = renderer.view.width;
       viewRect.h = renderer.view.height;
       weather.update(dt, viewRect);
+      for (const bookmark of BOOKMARKS) {
+        if (found.has(bookmark.id)) continue;
+        const bx = bookmark.col * TILE + 8;
+        const by = bookmark.row * TILE + 12;
+        if (Math.abs(bx - player.x) < 10 && Math.abs(by - player.y) < 10) {
+          found.add(bookmark.id);
+          options.onBookmark?.(bookmark.id);
+        }
+      }
       reportTimer += dt;
       if (options.onPlayerMoved && reportTimer >= REPORT_POSITION_EVERY) {
         reportTimer = 0;
@@ -436,14 +521,36 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
     }
   }
 
+  // At night outdoors: darkness with holes for lights, and the lighthouse beam
+  const nightEffect = {
+    draw: (ctx: CanvasRenderingContext2D) =>
+      lighting.draw(ctx, camera, renderer.view, lights, {
+        ...art.lighthouseTop,
+        angle: reducedMotion ? 2.4 : clock * 0.7,
+        length: 260,
+      }),
+  };
+  const nightEffects = [nightEffect, weather];
+
   function render() {
+    if (minimapCtx && minimapBase) {
+      const where = scene === village ? player : (insideOf?.door ?? player);
+      drawMinimap(
+        minimapCtx,
+        minimapBase,
+        where,
+        scene === village
+          ? { ...camera, width: renderer.view.width, height: renderer.view.height }
+          : null,
+      );
+    }
     renderer.draw({
       camera,
       ground: scene.ground,
       props: scene.props,
       entities: scene === village ? outdoorEntities : indoorEntities,
       overlay: scene.overlay,
-      effects: scene === village ? outdoorEffects : noEffects,
+      effects: scene !== village ? noEffects : night ? nightEffects : outdoorEffects,
       background: scene.background,
       debug: debug ? { world: scene.world, bodies: [player] } : null,
       fade,
@@ -481,10 +588,38 @@ export function createGame(canvas: HTMLCanvasElement, options: GameOptions): Gam
       if (scene !== village) return;
       moveTo(village, { x, y }, player.direction);
     },
+    setReading(litLamps, finishedBooks) {
+      if (litLamps === look.litLamps && finishedBooks === look.finishedBooks) return;
+      look = { ...look, litLamps, finishedBooks };
+      village.props = art.propsFor(look);
+      lights = art.lightsFor(litLamps);
+    },
+    setNight(value) {
+      night = value;
+    },
+    setFoundBookmarks(ids) {
+      found = new Set(ids);
+    },
+    emote(kind) {
+      emote = { kind, until: clock + 2.5 };
+    },
+    travelTo(id) {
+      const building = map.buildings.find((b) => b.id === id);
+      if (!building || zoneById(building.zone).level > level) return false;
+      transition(() => {
+        insideOf = null;
+        moveTo(village, { x: building.door.x, y: building.door.y + 12 }, 'down');
+      });
+      return true;
+    },
+    villagePosition: () =>
+      scene === village ? { x: player.x, y: player.y } : { ...(insideOf?.door ?? player) },
     setLevel(next) {
       if (next === level) return;
       level = next;
-      village.props = art.propsForLevel(next);
+      look = { ...look, level: next };
+      village.props = art.propsFor(look);
+      if (options.minimap) minimapBase = buildMinimapBase(map, palette, next);
       village.overlay = buildFog(map, next, FOG_TINT);
       villageWorld.setLocked(computeLockMask(map, next));
       shownHint = undefined; // the sign text may have changed

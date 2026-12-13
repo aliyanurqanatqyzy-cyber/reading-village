@@ -697,7 +697,8 @@ export function buildRoundTree(p: WorldPalette, colors: TreeColors): Sprite {
   return sprite(canvas, cx, 29);
 }
 
-export function buildLamp(p: WorldPalette): Sprite {
+/** A lamp post. Lit lamps (one per finished book) have bright glass. */
+export function buildLamp(p: WorldPalette, lit: boolean): Sprite {
   const { canvas, ctx } = makeCanvas(9, 27);
   oval(ctx, p.shadow, 4, 25, 4, 1);
   rect(ctx, p.metal, 2, 23, 5, 3);
@@ -705,8 +706,8 @@ export function buildLamp(p: WorldPalette): Sprite {
   rect(ctx, p.metalLight, 3, 9, 1, 15);
   rect(ctx, p.metal, 1, 8, 7, 1);
   rect(ctx, p.metal, 1, 1, 7, 7);
-  rect(ctx, '#FFE9A8', 2, 2, 5, 5); // glass; it glows at night in a later step
-  rect(ctx, '#FFFBEA', 2, 2, 2, 2);
+  rect(ctx, lit ? '#FFD23F' : '#B9C3D3', 2, 2, 5, 5);
+  rect(ctx, lit ? '#FFFBEA' : '#DCE2EC', 2, 2, 2, 2);
   rect(ctx, p.metal, 2, 0, 5, 1);
   rect(ctx, p.metal, 4, 2, 1, 5);
   if (p.snowy) rect(ctx, p.snow, 1, 0, 7, 1);

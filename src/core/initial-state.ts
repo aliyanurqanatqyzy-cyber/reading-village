@@ -8,11 +8,12 @@ export function createInitialState(): GameState {
     progress: { level: 1, xp: 0, coins: 0 },
     books: [],
     readingLog: [],
-    world: { position: null, visited: [], metNpcs: [] },
+    world: { position: null, visited: [], metNpcs: [], bookmarks: [] },
     quests: { active: [], claimed: [] },
     notes: [],
     inventory: { owned: [], petAccessory: null, theme: 'theme-paper' },
     achievements: [],
+    letters: [],
     settings: { sound: false, theme: 'day' },
   };
 }

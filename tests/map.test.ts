@@ -100,6 +100,13 @@ describe.each(SEASONS)('world map in %s', (season) => {
     }
   });
 
+  it('can reach every hidden bookmark at level 8', async () => {
+    const { BOOKMARKS } = await import('../src/content/bookmarks.js');
+    const reached = reachableFrom(worldAt(map, 8), map.spawn);
+    for (const b of BOOKMARKS)
+      expect(reached(b.col * TILE + 8, b.row * TILE + 12), b.id).toBe(true);
+  });
+
   it('has exactly 24 lamp posts, 8 of them in the village square', () => {
     const lamps = map.props.filter((p) => p.kind === 'lamp');
     expect(lamps).toHaveLength(24);

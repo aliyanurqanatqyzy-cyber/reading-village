@@ -230,6 +230,21 @@ export function reducer(state: GameState, action: Action): GameState {
       };
     }
 
+    case 'letters/written':
+      if (state.letters.some((l) => l.id === action.letter.id)) return state;
+      return { ...state, letters: [...state.letters, action.letter] };
+
+    case 'letters/removed':
+      return { ...state, letters: state.letters.filter((l) => l.id !== action.id) };
+
+    case 'world/bookmarkFound':
+      if (state.world.bookmarks.includes(action.id)) return state;
+      return {
+        ...state,
+        progress: addReward(state.progress, 25, 10),
+        world: { ...state.world, bookmarks: [...state.world.bookmarks, action.id] },
+      };
+
     case 'npcs/met':
       if (state.world.metNpcs.includes(action.id)) return state;
       return { ...state, world: { ...state.world, metNpcs: [...state.world.metNpcs, action.id] } };
