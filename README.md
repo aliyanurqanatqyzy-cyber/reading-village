@@ -7,7 +7,7 @@ another lamp, new levels open new places, and the villagers give you reading que
 **[Play the live demo →](https://aliyanurqanatqyzy-cyber.github.io/reading-village/)**
 · Prefer a plain page? [Use the simple version](https://aliyanurqanatqyzy-cyber.github.io/reading-village/simple.html).
 
-<!-- Demo GIF goes here: docs/demo.gif (walking into the cabin and logging pages) -->
+![Walking into the cabin, logging 80 pages at the desk, claiming a quest and reaching level 2](docs/demo.gif)
 
 | Spring on the village square                                         | A winter night                                                                 | Logging pages at the desk                                    |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |

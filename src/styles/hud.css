@@ -864,6 +864,21 @@
   background: var(--lamplight);
 }
 
+/* Medium screens: the HUD and the toolbar no longer fit side by side, so the toolbar
+   moves under the HUD and the quest tracker under the toolbar */
+@media (min-width: 761px) and (max-width: 1120px) {
+  .toolbar {
+    top: calc(var(--space-4) + 76px);
+    right: auto;
+    left: var(--space-4);
+    justify-content: flex-start;
+  }
+
+  .tracker {
+    top: calc(var(--space-4) + 140px);
+  }
+}
+
 /* On touch screens the keyboard help and the corner HUD extras step aside */
 body.is-touch .controls-card,
 body.is-touch .tracker {
