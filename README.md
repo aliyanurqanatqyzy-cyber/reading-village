@@ -4,7 +4,9 @@ A cozy pixel village that is also a real reading tracker. Walk around, step into
 log the pages you read, and watch the village grow with you: every finished book lights
 another lamp, new levels open new places, and the villagers give you reading quests.
 
-**[Play the live demo →](https://aliyanurqanatqyzy-cyber.github.io/reading-village/)**
+<video src="docs/demo.mp4" controls muted playsinline width="100%"></video>
+
+**[Watch the demo video →](docs/demo.mp4)**
 · Prefer a plain page? [Use the simple version](https://aliyanurqanatqyzy-cyber.github.io/reading-village/simple.html).
 
 ![Walking into the cabin, logging 80 pages at the desk, claiming a quest and reaching level 2](docs/demo.gif)
