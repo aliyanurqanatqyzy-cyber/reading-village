@@ -91,6 +91,28 @@ On phones and tablets there is an on-screen joystick and Use, Quests and Map but
 - **Tests**: Vitest (238 unit tests) and Playwright end-to-end tests with axe-core.
 - **Quality**: ESLint (typescript-eslint), Prettier, GitHub Actions for tests and deploys.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    Player([Player]) --> UI[UI: HTML dialogs and panels]
+    Player --> Game[Game: Canvas engine]
+    UI -->|typed actions| Store[(Store + pure reducer)]
+    Game -->|typed actions| Store
+    Store -->|state| UI
+    Store -->|state| Game
+    Store <-->|debounced autosave| Save[Save manager]
+    Save <--> IDB[(IndexedDB)]
+    Store -->|friends| API[API client: typed fetch]
+    API -->|VITE_API_URL not set| Mock[Mock Service Worker]
+    API -.->|VITE_API_URL set| Server[Real backend]
+```
+
+Everything runs in the browser. The game and the simple page share one store and one
+save. Only friends talk to a network, and a mock answers until a real server exists.
+The reasons behind these choices, and the limits, are in the
+[design document](docs/design.md).
+
 ## Run it locally
 
 You need [Node.js](https://nodejs.org/) 20 or newer.
